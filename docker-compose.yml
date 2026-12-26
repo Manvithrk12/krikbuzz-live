@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: krikbuzz-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-krikbuzz}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-krikbuzz}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: krikbuzz-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:8080}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-krikbuzz}
+      JWT_SECRET: ${JWT_SECRET:-replace-this-with-a-real-32-character-secret-key}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      SIMULATOR_INTERVAL_MS: ${SIMULATOR_INTERVAL_MS:-2500}
+      SIMULATOR_AUTO_START: ${SIMULATOR_AUTO_START:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-auto}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_COMMENTARY_MODEL: ${GEMINI_COMMENTARY_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_MODERATION_MODEL: ${GEMINI_MODERATION_MODEL:-gemini-3.1-flash-lite}
+      GEMINI_ASK_MODEL: ${GEMINI_ASK_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_COMMENTARY_FALLBACK_MODEL: ${GEMINI_COMMENTARY_FALLBACK_MODEL:-gemma-4-26b-a4b-it}
+      GEMINI_MODERATION_FALLBACK_MODEL: ${GEMINI_MODERATION_FALLBACK_MODEL:-gemma-4-31b-it}
+      GEMINI_ASK_FALLBACK_MODEL: ${GEMINI_ASK_FALLBACK_MODEL:-gemini-3.1-flash-lite}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_COMMENTARY_MODEL: ${GROQ_COMMENTARY_MODEL:-openai/gpt-oss-120b}
+      GROQ_MODERATION_MODEL: ${GROQ_MODERATION_MODEL:-openai/gpt-oss-safeguard-20b}
+      GROQ_ASK_MODEL: ${GROQ_ASK_MODEL:-openai/gpt-oss-20b}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-12000}
+      AI_RPM_LIMIT: ${AI_RPM_LIMIT:-10}
+      AI_COMMENTARY_RPM_LIMIT: ${AI_COMMENTARY_RPM_LIMIT:-5}
+      AI_RPD_LIMIT: ${AI_RPD_LIMIT:-100}
+      AI_TPM_LIMIT: ${AI_TPM_LIMIT:-8000}
+      AI_COMMENTARY_BATCH_SIZE: ${AI_COMMENTARY_BATCH_SIZE:-6}
+      AI_COMMENTARY_BATCH_WAIT_MS: ${AI_COMMENTARY_BATCH_WAIT_MS:-10000}
+      AI_COMMENTARY_MAX_QUEUE: ${AI_COMMENTARY_MAX_QUEUE:-60}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@krikbuzz.live}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeThisAdminPassword123!}
+      ADMIN_NAME: ${ADMIN_NAME:-Match Admin}
+    ports:
+      - "4000:4000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+        VITE_WS_URL: ""
+    container_name: krikbuzz-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  postgres_data:

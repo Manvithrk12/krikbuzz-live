@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:ws-load": "tsx scripts/wsLoadTest.ts",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:migrate:dev": "prisma migrate dev",
@@ -29,6 +30,7 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "ws": "^8.23.4",
     "zod": "^3.24.2"
   },
   "devDependencies": {
@@ -38,6 +40,7 @@
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.13.0",
     "@types/supertest": "^6.0.2",
+    "@types/ws": "^8.18.2",
     "prisma": "^6.5.0",
     "supertest": "^7.0.0",
     "tsx": "^4.19.3",

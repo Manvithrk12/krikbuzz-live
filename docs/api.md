@@ -8,7 +8,7 @@ Protected endpoints expect the header:
 Authorization: Bearer <JWT_TOKEN>
 ```
 
-## Implemented Endpoints (Phases 0–1)
+## Implemented Endpoints (Phases 0–2)
 
 ### Health
 
@@ -28,45 +28,179 @@ Response (`200 OK`):
 Both signup and login are rate-limited (`express-rate-limit`). All public signups create `FAN` accounts; any `role` field in the request body is stripped and ignored.
 
 #### `POST /api/auth/signup`
-
-Request:
-
-```json
-{
-  "email": "fan@example.com",
-  "password": "SecurePassword123",
-  "name": "Cricket Fan"
-}
-```
-
-Response (`201 Created`):
-
-```json
-{
-  "token": "JWT_TOKEN",
-  "user": {
-    "id": "clx...",
-    "email": "fan@example.com",
-    "name": "Cricket Fan",
-    "role": "FAN",
-    "createdAt": "2026-12-22T04:00:00.000Z"
-  }
-}
-```
-
-Errors:
-- `400 Bad Request` — Zod validation error with field-level `details`.
-- `409 Conflict` — email already registered.
-- `429 Too Many Requests` — auth rate limit exceeded.
+Request: `{ "email": "fan@example.com", "password": "SecurePassword123", "name": "Cricket Fan" }`  
+Response (`201 Created`): `{ "token": "JWT_TOKEN", "user": { ... } }` (never includes `passwordHash`).  
+Errors: `400` validation error, `409` duplicate email, `429` rate limit exceeded.
 
 #### `POST /api/auth/login`
+Request: `{ "email": "fan@example.com", "password": "SecurePassword123" }`  
+Response (`200 OK`): `{ "token": "JWT_TOKEN", "user": { ... } }` (never includes `passwordHash`).  
+Errors: `400` validation error, `401` invalid credentials, `429` rate limit exceeded.
+
+#### `GET /api/auth/me` *(Protected)*
+Returns `{ "user": { ... } }` for the authenticated Bearer token.
+
+---
+
+### Matches & Simulator (Phase 2)
+
+#### `GET /api/matches`
+Returns all matches with live scoreboard snapshots (including `demo`: India vs Australia T20).
+
+Response (`200 OK`):
+
+```json
+{
+  "matches": [
+    {
+      "id": "demo",
+      "title": "India vs Australia – Live T20",
+      "status": "LIVE",
+      "lastSeq": 12,
+      "currentCycleNumber": 1,
+      "currentInningsNumber": 1,
+      "currentOverNumber": 3,
+      "innings": [],
+      "striker": {},
+      "nonStriker": {},
+      "currentBowler": {},
+      "recentDeliveries": [],
+      "simulatorRunning": true
+    }
+  ]
+}
+```
+
+#### `GET /api/matches/:id`
+Returns `{ "match": { ...scoreboard } }` for a single match (`404` if not found).
+
+#### `GET /api/matches/:id/balls?since=0`
+Returns every committed ball for the match with `seq > since` in strictly ascending `seq` order.
+
+Response (`200 OK`):
+
+```json
+{
+  "balls": []
+}
+```
+
+Errors: `400` if `since` is negative or non-integer, `404` if match does not exist.
+
+#### `POST /api/matches/:id/simulate` *(Admin Only)*
+Requires `Authorization: Bearer <ADMIN_JWT>`.
+
+Optional JSON body (empty body defaults to stepping 1 delivery):
+
+```json
+{
+  "action": "step",
+  "count": 1
+}
+```
+
+Supported actions:
+- `step` (default): commits `count` (1–10) deliveries transactionally and returns `generatedBalls`.
+- `start`: starts the continuous background simulator loop.
+- `stop`: pauses the continuous background simulator loop.
+- `reset`: completes the active cycle and starts a new match cycle while keeping `match.lastSeq` strictly increasing.
+
+Errors: `401` unauthenticated, `403` non-admin (`FAN`), `400` invalid payload, `404` unknown match.
+
+---
+
+### WebSocket (Phase 3)
+
+#### `WS /ws?matchId=demo&since=0`
+Native WebSocket live feed with ordered replay and live event buffering. Every ball event contains `{ "type": "ball", "seq": <number>, "ball": {...}, "scoreboard": {...} }`. See [websocket.md](websocket.md) for full protocol and replay sequence diagram.
+
+---
+
+### Predictions & Leaderboard (Phase 4)
+
+#### `POST /api/matches/:id/predictions` *(Protected)*
+Submit one prediction for an upcoming over in the active match cycle.
 
 Request:
 
 ```json
 {
-  "email": "fan@example.com",
-  "password": "SecurePassword123"
+  "innings": 1,
+  "over": 2,
+  "bucket": "6-10"
+}
+```
+
+Valid buckets: `0-5`, `6-10`, `11+`.  
+Response (`201 Created`): `{ "prediction": { ... } }`.  
+Errors: `400` invalid input/bucket/over range, `401` unauthenticated, `404` unknown match, `409` duplicate prediction for that `(user, cycle, innings, over)` or over already started/completed.
+
+Scoring (applied once inside a PostgreSQL transaction when the over or innings finishes, including extras):
+- Exact bucket: **10 points**
+- Adjacent bucket: **3 points**
+- Non-adjacent mismatch: **0 points**
+
+#### `GET /api/matches/:id/leaderboard`
+Returns ranked leaderboard entries (`rank`, `userId`, `name`, `totalPoints`, `totalPredictions`, `scoredPredictions`, `exactHits`, `adjacentHits`, `missed`, `accuracy`). Also pushed in real time over WebSocket as `{ "type": "leaderboard", "matchId", "leaderboard" }`.
+
+#### `GET /api/matches/:id/predictions/me` *(Protected)*
+Returns the current user's prediction history, total points, exact/adjacent hits, pending count, and accuracy.
+
+---
+
+### Fan Chat (Phase 5)
+
+#### `GET /api/matches/:id/chat`
+Returns the latest 50 accepted fan chat messages in ascending chronological order (`{ "messages": [...] }`).
+
+#### `POST /api/matches/:id/chat` *(Protected)*
+Request:
+
+```json
+{
+  "text": "What an amazing match!"
+}
+```
+
+Response (`201 Created`): `{ "message": { "id", "matchId", "userId", "userName", "text", "createdAt" } }`.  
+Also broadcast in real time over WebSocket as `{ "type": "chat", "matchId", "message" }`.
+
+Protections & errors:
+- `400 Bad Request` — empty after sanitization or > 300 characters.
+- `401 Unauthorized` — missing/invalid Bearer JWT.
+- `422 Unprocessable Entity` — blocked by deterministic filter or AI moderation (never persisted, never broadcast).
+- `429 Too Many Requests` — exceeded **5 messages per rolling 10-second window** per user (`Retry-After` header included).
+- `503 Service Unavailable` — configured AI moderation provider failed/timed out (**fail-closed**: unmoderated message is never published).
+
+---
+
+### Admin Diagnostics
+
+#### `GET /api/admin/system-status` *(Admin Only)*
+Requires `Authorization: Bearer <ADMIN_JWT>`. Returns safe runtime telemetry for the admin-only System Diagnostics page (`/admin/system`):
+- `status` (`"ok"` | `"degraded"`), `timestamp`, `uptimeSeconds`, `nodeVersion`, `environment`, `memoryRssMb`
+- `database`: `{ connected, latencyMs, error }` (never exposes connection strings)
+- `websocket`: `{ totalConnections, demoMatchConnections }`
+- `simulator`: `{ matchId, running, intervalMs, lastSeq, currentCycleNumber, cycleStatus }`
+- `ai`: `{ configured, mode, providers: { geminiConfigured, groqConfigured }, models, quotas }` (never exposes API keys)
+- `commentaryQueue`: queue length, batch counts, AI/fallback counts, overflow drops, `lastError`
+- `moderation`: checked, allowed, blocked (local/AI), failedClosed counts
+- `recentErrors`: sanitized alert strings
+
+Errors: `401` unauthenticated, `403` non-admin (`FAN`).
+
+---
+
+### AI Features (Phase 6)
+
+#### `POST /api/matches/:id/ask`
+Grounded conversational assistant answering match questions using verified backend statistics only.
+
+Request:
+
+```json
+{
+  "question": "Who is the top scorer?"
 }
 ```
 
@@ -74,51 +208,23 @@ Response (`200 OK`):
 
 ```json
 {
-  "token": "JWT_TOKEN",
-  "user": {
-    "id": "clx...",
-    "email": "fan@example.com",
-    "name": "Cricket Fan",
-    "role": "FAN",
-    "createdAt": "2026-12-22T04:00:00.000Z"
-  }
+  "answer": "Virat Kohli (India) is the top scorer with 72 runs off 45 balls (6 fours, 3 sixes, SR 160.0).",
+  "source": "VERIFIED"
 }
 ```
 
-Errors:
-- `400 Bad Request` — invalid payload format.
-- `401 Unauthorized` — generic `"Invalid email or password."` message (avoids email enumeration).
-- `429 Too Many Requests` — auth rate limit exceeded.
-
-#### `GET /api/auth/me` *(Protected)*
-Returns the currently authenticated user's public profile. Used by the React frontend to restore sessions.
-
-Response (`200 OK`):
+Unsupported questions or prompt-injection attempts return:
 
 ```json
 {
-  "user": {
-    "id": "clx...",
-    "email": "fan@example.com",
-    "name": "Cricket Fan",
-    "role": "FAN",
-    "createdAt": "2026-12-22T04:00:00.000Z"
-  }
+  "answer": "I don't have enough match data to answer that question.",
+  "source": "VERIFIED"
 }
 ```
 
-Errors:
-- `401 Unauthorized` — missing, malformed, or expired Bearer token.
+#### `GET /api/matches/:id/summaries`
+Returns stored 3-bullet innings summaries for the active match cycle (`source`: `AI` or `FALLBACK`).
 
-## Planned Mandatory Endpoints (Phases 2–6)
-
-| Endpoint | Phase | Description |
-| --- | --- | --- |
-| `GET /api/matches` | Phase 2 | List matches and live scoreboard summary |
-| `GET /api/matches/:id/balls?since=0` | Phase 2 | Ordered replay of balls after `since` |
-| `POST /api/matches/:id/simulate` | Phase 2 | Admin-only manual simulator control |
-| `WS /ws?matchId=demo&since=0` | Phase 3 | Native WebSocket live feed & replay |
-| `POST /api/matches/:id/predictions` | Phase 4 | Submit over prediction (`0-5`, `6-10`, `11+`) |
-| `GET /api/matches/:id/leaderboard` | Phase 4 | Live prediction leaderboard |
-| `POST /api/matches/:id/chat` | Phase 5 | Rate-limited, AI-moderated fan chat |
-| `POST /api/matches/:id/ask` | Phase 6 | Grounded AI "Ask the Match" |
+Additional WebSocket events pushed asynchronously:
+- `{ "type": "commentary", "matchId", "seq", "commentaryText", "commentarySource": "AI" | "FALLBACK" }`
+- `{ "type": "innings_summary", "matchId", "summary": { ... } }`

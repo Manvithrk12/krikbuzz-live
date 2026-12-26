@@ -7,11 +7,64 @@
     color-scheme: dark;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-background text-foreground font-sans min-h-screen;
+    @apply bg-background text-foreground font-sans min-h-screen overflow-x-hidden;
   }
 
   *:focus-visible {
-    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-background;
+    @apply outline-none ring-2 ring-[#F5C451] ring-offset-2 ring-offset-[#080F19];
+  }
+}
+
+.font-score {
+  font-family: 'Barlow Condensed', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle broadcast scrollbar for feeds & chat */
+.sport-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.sport-scroll::-webkit-scrollbar-track {
+  background: #0d1624;
+}
+
+.sport-scroll::-webkit-scrollbar-thumb {
+  background: #2a3c55;
+  border-radius: 9999px;
+}
+
+.sport-scroll::-webkit-scrollbar-thumb:hover {
+  background: #3b5375;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Respect accessibility reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
