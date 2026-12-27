@@ -35,7 +35,7 @@ export function ScorecardPanel({
     <div className="space-y-4">
       {/* Innings Selector Tabs */}
       {scoreboard.innings.length > 1 && (
-        <div className="flex gap-2" role="tablist" aria-label="Innings selector">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Innings selector">
           {scoreboard.innings.map((item) => {
             const active = item.inningsNumber === inn.inningsNumber;
             return (

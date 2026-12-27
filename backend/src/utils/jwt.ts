@@ -11,6 +11,7 @@ export function signAuthToken(user: PublicUser): string {
   };
 
   const options: SignOptions = {
+    algorithm: 'HS256',
     expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
   };
 
@@ -18,7 +19,9 @@ export function signAuthToken(user: PublicUser): string {
 }
 
 export function verifyAuthToken(token: string): AuthTokenPayload {
-  const decoded = jwt.verify(token, env.JWT_SECRET);
+  const decoded = jwt.verify(token, env.JWT_SECRET, {
+    algorithms: ['HS256'],
+  });
 
   if (typeof decoded !== 'object' || decoded === null) {
     throw new Error('Invalid token payload');

@@ -62,7 +62,7 @@ export function CommentaryTimeline({
 
       {/* Latest delivery highlight */}
       {latest && (
-        <div className={`flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5 ${rowAccentClass(latest)}`}>
+        <div className={`flex min-w-0 items-start gap-3 border-b border-border px-3.5 py-3 sm:items-center sm:px-5 ${rowAccentClass(latest)}`}>
           <DeliveryBall
             label={latest.displayLabel}
             isWicket={latest.isWicket}
@@ -88,7 +88,7 @@ export function CommentaryTimeline({
                 </Badge>
               )}
             </div>
-            <p className="mt-0.5 text-sm font-semibold text-white">{describeBallEvent(latest)}</p>
+            <p className="mt-0.5 break-words text-sm font-semibold text-white">{describeBallEvent(latest)}</p>
           </div>
         </div>
       )}
@@ -130,7 +130,7 @@ export function CommentaryTimeline({
                   </time>
                 </div>
 
-                <p className="text-sm leading-snug text-foreground">{describeBallEvent(ball)}</p>
+                <p className="break-words text-sm leading-snug text-foreground">{describeBallEvent(ball)}</p>
 
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                   <span>Innings {ball.inningsNumber} • Over {ball.overNumber}</span>

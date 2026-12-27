@@ -138,10 +138,10 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
           <ul className="space-y-2.5 border-t border-border pt-3">
             {exchanges.map((ex) => (
               <li key={ex.id} className="space-y-1.5 text-xs">
-                <div className="ml-6 rounded-xl rounded-tr-sm border border-border bg-surface px-3 py-2 text-right font-medium text-white">
+                <div className="ml-6 break-words rounded-xl rounded-tr-sm border border-border bg-surface px-3 py-2 text-right font-medium text-white">
                   {ex.question}
                 </div>
-                <div className="mr-4 space-y-1 rounded-xl rounded-tl-sm border border-accent/25 bg-[#0A1320] px-3 py-2">
+                <div className="mr-4 space-y-1 break-words rounded-xl rounded-tl-sm border border-accent/25 bg-[#0A1320] px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-accent">
                       Analyst

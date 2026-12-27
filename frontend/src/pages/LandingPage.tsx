@@ -9,9 +9,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { BrandLogo } from '@/components/brand/BrandLogo';
 import { PlayerAvatar, TeamFlag } from '@/components/brand/TeamIdentity';
 import { DeliveryBall } from '@/components/cricket/DeliveryBall';
+import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -44,10 +44,10 @@ export function LandingPage() {
   const battingTheme = getTeamTheme(activeInnings?.battingTeam.code);
 
   return (
-    <div className="min-h-screen bg-background pb-16 text-foreground lg:pb-0">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
 
-      <main id="main-content">
+      <main id="main-content" className="flex-1">
         {/* Cinematic Floodlit Stadium Hero */}
         <section className="relative overflow-hidden border-b border-border">
           <img
@@ -66,7 +66,7 @@ export function LandingPage() {
 
           <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:py-20">
             {/* Hero copy */}
-            <div className="space-y-6 lg:col-span-7">
+            <div className="min-w-0 space-y-6 lg:col-span-7">
               <div className="flex flex-wrap items-center gap-2.5">
                 <Badge variant="live" className="py-1 text-xs uppercase tracking-widest">
                   <span className="h-2 w-2 rounded-full bg-primary animate-live-ring" />
@@ -77,7 +77,7 @@ export function LandingPage() {
                 </span>
               </div>
 
-              <h1 className="font-display text-5xl font-extrabold uppercase leading-[0.95] tracking-tight text-white sm:text-6xl lg:text-7xl">
+              <h1 className="font-display text-4xl font-extrabold uppercase leading-[0.95] tracking-tight text-white sm:text-6xl lg:text-7xl">
                 Every Ball.
                 <br />
                 Every Moment.
@@ -109,7 +109,7 @@ export function LandingPage() {
             </div>
 
             {/* Integrated Broadcast Live Match Preview Card */}
-            <div className="lg:col-span-5">
+            <div className="min-w-0 lg:col-span-5">
               <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#101C2B]/90 shadow-2xl shadow-black/60 backdrop-blur-sm">
                 <div className={`h-1.5 w-full bg-gradient-to-r ${battingTheme.accentBar}`} />
 
@@ -156,9 +156,9 @@ export function LandingPage() {
                         </span>
                       </div>
 
-                      <div className="mt-2 flex items-baseline justify-between gap-3">
-                        <div className="flex items-baseline gap-2.5">
-                          <p className="font-score text-5xl font-extrabold leading-none text-white">
+                      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
+                        <div className="flex flex-wrap items-baseline gap-2.5">
+                          <p className="font-score text-4xl font-extrabold leading-none text-white sm:text-5xl">
                             {activeInnings.runs}/{activeInnings.wickets}
                           </p>
                           <p className="font-score text-xl font-bold text-muted-foreground">
@@ -349,20 +349,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      {/* Sports-themed Footer */}
-      <footer className="border-t border-border bg-[#060C14]">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-center sm:flex-row sm:px-6 sm:text-left">
-          <BrandLogo />
-          <p className="text-xs text-muted-foreground">
-            Krikbuzz Live runs a self-built T20 match simulation for fan entertainment and evaluation. No real-money wagering.
-          </p>
-          <div className="flex items-center gap-4 text-xs font-semibold text-muted-foreground">
-            <Link to="/" className="hover:text-white">Live Match</Link>
-            <Link to="/dashboard" className="hover:text-white">Dashboard</Link>
-            <Link to="/leaderboard" className="hover:text-white">Leaderboard</Link>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

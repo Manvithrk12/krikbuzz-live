@@ -39,7 +39,22 @@ export interface AppDependencies {
 export function createApp(deps: AppDependencies = {}) {
   const app = express();
 
-  app.use(helmet());
+  // Trust the single Nginx reverse proxy in production so express-rate-limit
+  // reads the real client IP from X-Forwarded-For instead of 127.0.0.1.
+  app.set('trust proxy', 1);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+      referrerPolicy: { policy: 'no-referrer' },
+      frameguard: { action: 'deny' },
+    }),
+  );
   app.use(
     cors({
       origin: (origin, callback) => {

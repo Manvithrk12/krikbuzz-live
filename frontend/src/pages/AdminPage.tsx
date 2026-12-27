@@ -12,6 +12,7 @@ import {
   StepForward,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -83,10 +84,10 @@ export function AdminPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background pb-16 text-foreground lg:pb-0">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
 
-      <main id="main-content" className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-3 py-6 sm:px-6">
         <section className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -289,6 +290,8 @@ export function AdminPage() {
           </>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

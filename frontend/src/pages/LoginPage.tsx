@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, Radio } from 'lucide-react';
+import { AlertCircle, Radio, ShieldAlert } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -39,12 +40,12 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-16 text-foreground lg:pb-0">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
 
       <main
         id="main-content"
-        className="mx-auto grid max-w-6xl items-stretch gap-0 px-4 py-8 sm:px-6 lg:grid-cols-12 lg:py-12"
+        className="mx-auto grid w-full max-w-6xl flex-1 items-stretch gap-0 px-3 py-6 sm:px-6 lg:grid-cols-12 lg:py-12"
       >
         {/* Cinematic Stadium Left Panel */}
         <section className="relative hidden overflow-hidden rounded-l-2xl border border-r-0 border-border lg:col-span-6 lg:flex lg:flex-col lg:justify-between lg:p-10">
@@ -76,14 +77,34 @@ export function LoginPage() {
         </section>
 
         {/* Form Right Panel */}
-        <div className="lg:col-span-6">
-          <Card className="flex h-full flex-col justify-center space-y-6 rounded-2xl p-6 sm:p-10 lg:rounded-l-none">
+        <div className="min-w-0 lg:col-span-6">
+          <Card className="flex h-full flex-col justify-center space-y-5 rounded-2xl p-5 sm:p-10 lg:rounded-l-none">
             <div className="space-y-1.5">
-              <h1 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
+              <h1 className="font-display text-3xl font-extrabold uppercase tracking-tight text-white sm:text-4xl">
                 Welcome Back
               </h1>
               <p className="text-sm text-muted-foreground">
                 Log in to predict overs, join Fan Zone chat, and track your rank.
+              </p>
+            </div>
+
+            <div
+              role="note"
+              aria-label="Independent project disclaimer"
+              className="space-y-1.5 rounded-xl border border-gold/40 bg-gold/10 p-3.5 text-xs leading-relaxed text-slate-200"
+            >
+              <p className="flex items-center gap-1.5 font-bold text-gold">
+                <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Independent Developer Assessment Project
+              </p>
+              <p>
+                Krikbuzz Live is a cricket simulation project developed by Manvith R K for a
+                full-stack developer assessment. It is not affiliated with or endorsed by Cricbuzz,
+                BCCI, or any official cricket organization.
+              </p>
+              <p className="font-medium text-white">
+                Use a unique demo password. Never enter credentials belonging to another website or
+                service.
               </p>
             </div>
 
@@ -134,6 +155,8 @@ export function LoginPage() {
           </Card>
         </div>
       </main>
+
+      <Footer />
     </div>
   );
 }

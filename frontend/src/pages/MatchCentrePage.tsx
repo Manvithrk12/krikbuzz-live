@@ -15,6 +15,7 @@ import { AskMatchPanel } from '@/components/AskMatchPanel';
 import { TeamFlag } from '@/components/brand/TeamIdentity';
 import { EventFlashBanner } from '@/components/cricket/EventFlashBanner';
 import { FanChatPanel } from '@/components/FanChatPanel';
+import { Footer } from '@/components/Footer';
 import { LeaderboardCard } from '@/components/LeaderboardCard';
 import { BroadcastScoreboard } from '@/components/match/BroadcastScoreboard';
 import { CommentaryTimeline } from '@/components/match/CommentaryTimeline';
@@ -111,7 +112,7 @@ export function MatchCentrePage({ matchId = 'demo' }: { matchId?: string }) {
   );
 
   return (
-    <div className="min-h-screen bg-background pb-20 text-foreground lg:pb-10">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar connectionState={connectionState} />
 
       {/* Screen-reader live region for new deliveries */}
@@ -136,7 +137,7 @@ export function MatchCentrePage({ matchId = 'demo' }: { matchId?: string }) {
         </div>
       )}
 
-      <main id="main-content" className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-3 py-5 sm:px-6">
         {/* Match Broadcast Header */}
         <section className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
@@ -195,8 +196,8 @@ export function MatchCentrePage({ matchId = 'demo' }: { matchId?: string }) {
 
         {/* Scoreboard Skeleton or Live Broadcast Scoreboard */}
         {!scoreboard ? (
-          <Card className="animate-pulse space-y-4 rounded-2xl p-6">
-            <div className="h-12 w-64 rounded bg-surface" />
+          <Card className="animate-pulse space-y-4 rounded-2xl p-5 sm:p-6">
+            <div className="h-12 w-full max-w-[16rem] rounded bg-surface" />
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="h-16 rounded-xl bg-surface" />
               <div className="h-16 rounded-xl bg-surface" />
@@ -239,7 +240,7 @@ export function MatchCentrePage({ matchId = 'demo' }: { matchId?: string }) {
         {/* Desktop 65/35 Broadcast Grid */}
         <div className="grid gap-5 lg:grid-cols-12">
           {/* Primary Column (~65% -> 8/12) */}
-          <div className="space-y-4 lg:col-span-8">
+          <div className="min-w-0 space-y-4 lg:col-span-8">
             {/* Desktop Tab Switcher */}
             <div
               id="scorecard"
@@ -366,7 +367,7 @@ export function MatchCentrePage({ matchId = 'demo' }: { matchId?: string }) {
           </div>
 
           {/* Right Engagement Rail (~35% -> 4/12) */}
-          <aside className="space-y-4 lg:col-span-4">
+          <aside className="min-w-0 space-y-4 lg:col-span-4">
             <div
               id="predict"
               className={`scroll-mt-20 ${mobileSection === 'predict' ? 'block' : 'hidden'} lg:block`}
@@ -435,6 +436,8 @@ export function MatchCentrePage({ matchId = 'demo' }: { matchId?: string }) {
           </aside>
         </div>
       </main>
+
+      <Footer />
     </div>
   );
 }

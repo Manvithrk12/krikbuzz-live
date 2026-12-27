@@ -49,7 +49,7 @@ export function BroadcastScoreboard({ scoreboard }: { scoreboard: MatchScoreboar
       {/* Dynamic team color broadcast top stripe */}
       <div className={`relative h-1.5 w-full bg-gradient-to-r ${battingTheme.accentBar}`} />
 
-      <div className="relative space-y-5 p-4 sm:p-6">
+      <div className="relative space-y-4 p-3.5 sm:space-y-5 sm:p-6">
         {scoreboard.resultText && (
           <div className="flex items-center gap-2 rounded-lg border border-gold/45 bg-gold/15 px-3.5 py-2 text-sm font-bold text-gold">
             <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -83,14 +83,14 @@ export function BroadcastScoreboard({ scoreboard }: { scoreboard: MatchScoreboar
             </div>
 
             {/* Huge broadcast score */}
-            <div className="flex flex-wrap items-baseline gap-3">
-              <p className="font-score text-6xl font-extrabold leading-none tracking-tight text-white sm:text-7xl">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="font-score text-5xl font-extrabold leading-none tracking-tight text-white sm:text-7xl">
                 {activeInnings.runs}
                 <span className="text-muted-foreground">/</span>
                 {activeInnings.wickets}
               </p>
-              <div className="space-y-0.5">
-                <p className="font-score text-2xl font-bold leading-none text-slate-200 sm:text-3xl">
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-score text-xl font-bold leading-none text-slate-200 sm:text-3xl">
                   {activeInnings.overs}
                   <span className="ml-1 text-base font-semibold text-muted-foreground">
                     / {scoreboard.oversPerInnings} OV
@@ -106,8 +106,8 @@ export function BroadcastScoreboard({ scoreboard }: { scoreboard: MatchScoreboar
           </div>
 
           {/* Broadcast Metric Strip */}
-          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
-            <div className="min-w-[84px] rounded-xl border border-border bg-[#080F19]/80 px-3.5 py-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
+            <div className="min-w-0 rounded-xl border border-border bg-[#080F19]/80 px-3 py-2 sm:min-w-[84px] sm:px-3.5 sm:py-2.5">
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 CRR
               </p>
@@ -117,7 +117,7 @@ export function BroadcastScoreboard({ scoreboard }: { scoreboard: MatchScoreboar
             </div>
 
             {activeInnings.targetRuns !== null && (
-              <div className="min-w-[84px] rounded-xl border border-border bg-[#080F19]/80 px-3.5 py-2.5">
+              <div className="min-w-0 rounded-xl border border-border bg-[#080F19]/80 px-3 py-2 sm:min-w-[84px] sm:px-3.5 sm:py-2.5">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   Target
                 </p>
@@ -128,7 +128,7 @@ export function BroadcastScoreboard({ scoreboard }: { scoreboard: MatchScoreboar
             )}
 
             {activeInnings.requiredRunRate !== null && (
-              <div className="min-w-[84px] rounded-xl border border-border bg-[#080F19]/80 px-3.5 py-2.5">
+              <div className="min-w-0 rounded-xl border border-border bg-[#080F19]/80 px-3 py-2 sm:min-w-[84px] sm:px-3.5 sm:py-2.5">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   RRR
                 </p>
@@ -154,7 +154,7 @@ export function BroadcastScoreboard({ scoreboard }: { scoreboard: MatchScoreboar
         {/* Active Players Strip (Striker / Non-Striker / Current Bowler) */}
         <div className="grid gap-2.5 sm:grid-cols-3">
           {/* Striker */}
-          <div className="flex items-center gap-3 rounded-xl border border-gold/40 bg-[#080F19]/75 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-gold/40 bg-[#080F19]/75 px-3 py-2.5 sm:gap-3 sm:px-3.5">
             {scoreboard.striker && (
               <PlayerAvatar
                 name={scoreboard.striker.name}
@@ -180,7 +180,7 @@ export function BroadcastScoreboard({ scoreboard }: { scoreboard: MatchScoreboar
           </div>
 
           {/* Non-striker */}
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-[#080F19]/65 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border bg-[#080F19]/65 px-3 py-2.5 sm:gap-3 sm:px-3.5">
             {scoreboard.nonStriker && (
               <PlayerAvatar
                 name={scoreboard.nonStriker.name}
@@ -202,7 +202,7 @@ export function BroadcastScoreboard({ scoreboard }: { scoreboard: MatchScoreboar
           </div>
 
           {/* Current Bowler */}
-          <div className={`flex items-center gap-3 rounded-xl border bg-[#080F19]/65 px-3.5 py-2.5 ${bowlingTheme.border}`}>
+          <div className={`flex min-w-0 items-center gap-2.5 rounded-xl border bg-[#080F19]/65 px-3 py-2.5 sm:gap-3 sm:px-3.5 ${bowlingTheme.border}`}>
             {scoreboard.currentBowler && (
               <PlayerAvatar
                 name={scoreboard.currentBowler.name}

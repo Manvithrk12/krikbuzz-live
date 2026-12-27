@@ -17,6 +17,7 @@ import {
 import { Link } from 'react-router-dom';
 import { PlayerAvatar, TeamFlag } from '@/components/brand/TeamIdentity';
 import { DeliveryBall } from '@/components/cricket/DeliveryBall';
+import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 import { PredictionPanel } from '@/components/PredictionPanel';
 import { Badge } from '@/components/ui/Badge';
@@ -180,10 +181,10 @@ export function DashboardPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background pb-20 text-foreground lg:pb-10">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar connectionState={connectionState} />
 
-      <main id="main-content" className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-3 py-6 sm:px-6">
         {/* Personalized Welcome Header */}
         <section className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
@@ -252,9 +253,9 @@ export function DashboardPage() {
 
         {/* Live Match Banner */}
         {!scoreboard || !activeInnings ? (
-          <Card className="animate-pulse space-y-4 rounded-2xl p-6">
-            <div className="h-6 w-48 rounded bg-surface" />
-            <div className="h-14 w-72 rounded bg-surface" />
+          <Card className="animate-pulse space-y-4 rounded-2xl p-5 sm:p-6">
+            <div className="h-6 w-full max-w-[12rem] rounded bg-surface" />
+            <div className="h-14 w-full max-w-[18rem] rounded bg-surface" />
             <div className="h-3 w-full rounded bg-surface" />
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="h-16 rounded-xl bg-surface" />
@@ -453,7 +454,7 @@ export function DashboardPage() {
 
               {/* Recent Deliveries */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3.5">
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <div className="no-scrollbar flex max-w-full items-center gap-2 overflow-x-auto">
                   <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     Recent
                   </span>
@@ -483,7 +484,7 @@ export function DashboardPage() {
         {/* Main Dashboard Columns */}
         <div className="grid gap-5 lg:grid-cols-12">
           {/* Left Column: AI Insights + Prediction Card + Quick Access */}
-          <div className="space-y-5 lg:col-span-7">
+          <div className="min-w-0 space-y-5 lg:col-span-7">
             {/* Latest AI-Generated Match Insights */}
             <Card className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -598,7 +599,7 @@ export function DashboardPage() {
           </div>
 
           {/* Right Column: User Stats, Top 3 Leaderboard, Prediction Card */}
-          <div className="space-y-5 lg:col-span-5">
+          <div className="min-w-0 space-y-5 lg:col-span-5">
             {/* Personal Prediction Summary */}
             <Card className="space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -745,6 +746,8 @@ export function DashboardPage() {
           </div>
         </div>
       </main>
+
+      <Footer />
     </div>
   );
 }

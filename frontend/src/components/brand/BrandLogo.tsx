@@ -47,18 +47,18 @@ export function BrandLogo({
       </div>
 
       {!compact && (
-        <div className="leading-none">
+        <div className="min-w-0 leading-none">
           <div className="flex items-center gap-1.5">
-            <span className="font-display text-2xl font-extrabold uppercase tracking-wide text-white">
+            <span className="font-display text-xl font-extrabold uppercase tracking-wide text-white sm:text-2xl">
               Krikbuzz
             </span>
-            <span className="inline-flex items-center gap-1 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-primary ring-1 ring-primary/35">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-primary ring-1 ring-primary/35">
               <span className="h-1.5 w-1.5 rounded-full bg-primary animate-live-ring" />
               Live
             </span>
           </div>
           <p className="hidden text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground sm:block">
-            Cricket Broadcast Centre
+            Simulated Cricket Project
           </p>
         </div>
       )}

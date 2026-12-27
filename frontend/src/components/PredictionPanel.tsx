@@ -138,7 +138,7 @@ export function PredictionPanel({ scoreboard }: { scoreboard: MatchScoreboard | 
           )}
         </div>
 
-        <div className="flex items-center justify-between rounded-lg border border-border bg-[#0C1624] px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-border bg-[#0C1624] px-3 py-2 text-xs">
           <span className="font-semibold text-white">
             Innings {targetInnings} • Over {targetOver}
           </span>
@@ -167,7 +167,7 @@ export function PredictionPanel({ scoreboard }: { scoreboard: MatchScoreboard | 
                 aria-checked={selected}
                 disabled={!user || isLocked || Boolean(existingForTarget)}
                 onClick={() => setSelectedBucket(bucket.value)}
-                className={`rounded-xl border px-2 py-3 text-center transition-all active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`min-w-0 rounded-xl border px-1.5 py-3 text-center transition-all active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 sm:px-2 ${
                   selected
                     ? 'border-gold bg-gold/15 text-gold shadow-sm shadow-amber-950/50'
                     : 'border-border bg-surface text-white hover:border-gold/40'

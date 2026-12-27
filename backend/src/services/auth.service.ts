@@ -6,6 +6,10 @@ import type { LoginInput, SignupInput } from '../utils/auth.validators.js';
 import { HttpError } from '../utils/errors.js';
 import { signAuthToken } from '../utils/jwt.js';
 
+// Constant dummy hash used to equalize login latency when an email does not exist,
+// mitigating timing-based user enumeration.
+const DUMMY_PASSWORD_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uP2rG.3B2f5e7Y9k1M3n5P7q9R1s2';
+
 export class AuthService {
   constructor(private readonly userRepo: UserRepository) {}
 
@@ -46,6 +50,7 @@ export class AuthService {
   async login(input: LoginInput): Promise<AuthResponse> {
     const storedUser = await this.userRepo.findByEmail(input.email);
     if (!storedUser) {
+      await bcrypt.compare(input.password, DUMMY_PASSWORD_HASH);
       throw new HttpError(401, 'Invalid email or password.');
     }
 

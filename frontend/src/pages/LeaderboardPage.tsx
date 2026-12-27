@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Trophy } from 'lucide-react';
 import { PlayerAvatar } from '@/components/brand/TeamIdentity';
+import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -35,10 +36,10 @@ export function LeaderboardPage() {
   const podium = entries.slice(0, 3);
 
   return (
-    <div className="min-h-screen bg-background pb-16 text-foreground lg:pb-0">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
 
-      <main id="main-content" className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-3 py-6 sm:px-6">
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/25 bg-gradient-to-r from-[#142131] via-[#101C2B] to-[#1A160B] p-5 sm:p-6">
           <div className="flex items-center gap-3.5">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gold/15 text-gold ring-1 ring-gold/40">
@@ -187,6 +188,8 @@ export function LeaderboardPage() {
           </>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

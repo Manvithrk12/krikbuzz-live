@@ -114,9 +114,9 @@ export function Navbar({
           Skip to main content
         </a>
 
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="rounded-lg focus-visible:outline-none">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3 lg:gap-6">
+            <Link to="/" className="min-w-0 rounded-lg focus-visible:outline-none">
               <BrandLogo />
             </Link>
 
@@ -184,7 +184,7 @@ export function Navbar({
             )}
           </div>
 
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
             <button
               type="button"
               aria-expanded={mobileOpen}
@@ -265,7 +265,7 @@ export function Navbar({
       {/* Mobile bottom tab bar for one-hand cricket browsing */}
       <nav
         aria-label="Quick mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-border bg-[#080F19]/95 py-1.5 backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-[#080F19]/95 px-1 py-1.5 backdrop-blur-md lg:hidden"
       >
         {[
           { to: '/landing', label: 'Home', icon: Home, active: pathname === '/landing' },
@@ -282,12 +282,12 @@ export function Navbar({
           <Link
             key={label}
             to={to}
-            className={`flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[10px] font-semibold transition-colors ${
+            className={`flex min-w-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-semibold transition-colors ${
               active ? 'text-gold' : 'text-muted-foreground hover:text-white'
             }`}
           >
-            <Icon className="h-4 w-4" aria-hidden="true" />
-            <span>{label}</span>
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate">{label}</span>
           </Link>
         ))}
       </nav>
