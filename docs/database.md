@@ -97,6 +97,14 @@ Accepted (moderated) fan chat messages tied to a match and user.
 Stores 3 verified factual highlights at the end of an innings (Phase 6 optional/good-to-have).
 - **Constraints:** `inningsId` unique (one summary per innings), `source` tracks `AI` vs `FALLBACK`.
 
+## Connection Configuration (Neon)
+
+Prisma requires two environment variables in [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma):
+- `DATABASE_URL` — pooled connection string used by the runtime API and simulator (`?sslmode=require`).
+- `DATABASE_URL_UNPOOLED` — direct (non-pooled) connection string configured as `directUrl` for Prisma migrations (`prisma migrate deploy`).
+
+*(For local Docker PostgreSQL, both variables may point to the same local connection string.)*
+
 ## Running Migrations & Seed
 
 ```bash

@@ -6,10 +6,10 @@ This guide walks you through **Krikbuzz Live** end-to-end and gives clear, inter
 
 ## Suggested 20-Minute Demo Agenda
 
-1. **0:00 – 2:00 | Product Overview:** Open `/landing` and `/` (Live Match Centre). Point out the `LIVE SIMULATION` badge, dynamic team themes (`IND`/`AUS`), real-time delivery chips, and mobile bottom nav (`390px`).
+1. **0:00 – 2:00 | Product Overview:** Open `/landing`, `/`, and `/dashboard`. Point out the `LIVE SIMULATION` badge, independent project disclaimer, `/about` and `/privacy` links, dynamic team themes (`IND`/`AUS`), real-time delivery chips, and mobile bottom nav (`320px–430px`).
 2. **2:00 – 5:00 | Match Engine & Simulator (M2):** Show [`cricketEngine.ts`](../backend/src/engine/cricketEngine.ts) and [`matchSimulator.service.ts`](../backend/src/services/matchSimulator.service.ts). Explain legal vs illegal deliveries, crash recovery via persisted `Ball` rows, and looping `MatchCycle` with monotonic `Match.lastSeq`.
 3. **5:00 – 9:00 | WebSockets, Replay & 50-Client Load Test (M3):** Show [`wsHub.ts`](../backend/src/ws/wsHub.ts) and [`useMatchStream.ts`](../frontend/src/hooks/useMatchStream.ts). Walk through DevTools → Network → WS frames, kill/restart backend briefly to show automatic reconnect + replay, and run `npm --prefix backend run test:ws-load`.
-4. **9:00 – 12:00 | Auth, RBAC & Admin Dashboard (M1):** Show signup stripping `role`, `requireRole('ADMIN')`, and `/admin` stepping balls (`403` for fans).
+4. **9:00 – 12:00 | Auth, RBAC & Admin Dashboard (M1):** Show signup stripping `role`, `HS256`-pinned JWT, dummy `bcrypt.compare` mitigation on missing emails, `requireRole('ADMIN')`, `/admin` simulator controls, and `/admin/system` diagnostics (`403` for fans).
 5. **12:00 – 15:00 | Predictions & Real-Time Leaderboard (M4):** Submit a prediction for the next open over, wait for over completion, and watch **Top Predictors** update live over WebSocket.
 6. **15:00 – 18:00 | Fan Zone Chat & Grounded AI (M5 & M6):** Post a safe cheer, trigger `422` moderation block, trigger `429` rate limit, ask `"Who is the top scorer?"` vs `"What is the weather tomorrow?"` vs a prompt-injection query.
 7. **18:00 – 20:00 | Scaling to 100k Fans & Trade-offs:** Explain Redis Pub/Sub, read replicas, and stateless WS horizontal scaling.
@@ -37,7 +37,7 @@ This guide walks you through **Krikbuzz Live** end-to-end and gives clear, inter
 - **Fact-grounded prompting:** Both `CommentaryService` and `AskMatchService` wrap verified stats inside `<facts>...</facts>` and untrusted user input inside `<question>...</question>`.
 - **Post-generation numeric validation:** `areNumericClaimsGrounded()` extracts every number from the LLM response and checks that every single number exists inside `<facts>`. If the LLM invents even one number, the output is discarded and replaced with the verified deterministic answer (or `FALLBACK` commentary).
 - **Honest labeling & refusal:** Fallback commentary is explicitly tagged `FALLBACK` (never `AI`), unsupported questions return `"I don't have enough match data to answer that question."`, and injection/secret-exfiltration patterns are refused up front.
-- **Priority-aware quota protection:** `AiQuotaManager` caps background ball commentary (`AI_COMMENTARY_RPM_LIMIT`) and reserves Groq/Gemini RPM headroom for interactive chat moderation and Ask the Match.
+- **Multi-provider failover & quota protection:** `AiQuotaManager` tracks RPM, TPM, and RPD independently per `(provider, model)` and automatically fails over from Google Gemini → Gemma 4 → Groq while reserving headroom for interactive chat moderation and Ask the Match.
 
 ### 4. How does prediction locking work?
 - Every prediction is validated **server-side** inside a PostgreSQL transaction (`PredictionService.submitPrediction`).

@@ -1,13 +1,13 @@
 # Testing Guide & Actual Results
 
-Krikbuzz Live is verified across unit tests, API contract tests, concurrency tests, live WebSocket load tests, and browser visual inspection.
+Krikbuzz Live is verified across automated unit/contract tests, live Neon PostgreSQL integration checks, 50-client WebSocket load tests, security header/JWT probes, and desktop/mobile browser verification.
 
 ## Test Suites
 
 Run from the repository root:
 
 ```bash
-# Backend unit, API contract, and 50-client WS replay tests
+# Backend unit, API contract, multi-provider failover, admin diagnostics & WS replay tests
 npm --prefix backend test
 
 # Standalone 50-client live WebSocket load test (requires running backend)
@@ -18,9 +18,9 @@ npm run typecheck
 npm run build
 ```
 
-## Automated Test Results (Phase 8 Audit)
+## Automated Test Results (Verified)
 
-- **Backend Vitest Suite:** **8 test files passed, 42/42 tests passed**
+- **Backend Vitest Suite:** **10 test files passed, 51/51 tests passed**
   - `tests/health.test.ts` (2) — `GET /api/health` contract (`{"status":"ok"}`), 404 JSON handler.
   - `tests/auth.test.ts` (7) — signup always creates `FAN`, duplicate `409`, validation `400`, login `200`, generic `401`, no `passwordHash`, Bearer JWT `/me`, `requireRole('ADMIN')` `403`.
   - `tests/cricketEngine.test.ts` (5) — overs/CRR/RRR formatting, wides & no-balls do not increment legal balls, strike & bowler rotation, wickets/run-out rules, innings transitions, chase/defense/tie outcomes.
@@ -28,18 +28,24 @@ npm run build
   - `tests/wsHub.test.ts` (3) — live event buffering during delayed replay (0 duplicates/gaps), invalid `since` closes with code `1008`, **50-client load test with mid-stream disconnect & reconnect replay**.
   - `tests/predictions.test.ts` (8) — `0-5`/`6-10`/`11+` bucket scoring (10/3/0 pts incl. extras), server-side over locking (incl. wide/no-ball start), accuracy math, `401`/`400`/`201`/`409` contracts, leaderboard & history endpoints.
   - `tests/chat.test.ts` (6) — auth & sanitization, cricket slang allowed, rolling 5 msgs / 10s rate limit (`429` + `Retry-After` + user isolation + cooldown recovery), `422` deterministic block, `422` AI block, `503` fail-closed AI outage.
-  - `tests/ai.test.ts` (6) — numeric grounding guard, retry + honest `FALLBACK` label, hallucination rejection, `POST /api/matches/:id/ask` verified answers + refusal + prompt injection guard, 3 factual innings highlights, Qwen `<think>` stripping & priority-aware `AiQuotaManager`.
+  - `tests/ai.test.ts` (7) — numeric grounding guard, retry + honest `FALLBACK` label, hallucination rejection, `POST /api/matches/:id/ask` verified answers + refusal + prompt injection guard, 3 factual innings highlights, `<think>` stripping & priority-aware `AiQuotaManager`, batched JSON validation.
+  - `tests/multiProvider.test.ts` (4) — Google AI primary → Groq backup failover on `429`, non-retry on permanent `404`, quota isolation per `(provider, model)`.
+  - `tests/adminStatus.test.ts` (4) — `401` unauth, `403` `FAN`, `200` `ADMIN` diagnostics with zero secret leakage, sanitized `degraded` status on DB error.
 
-## Live Integration Checks Performed
+## GitHub Actions CI
 
-- **PostgreSQL Migration & Seed:** Applied `0001_init` cleanly against Docker Postgres 16; seeded admin, India & Australia squads, `demo` match, cycle #1, and innings #1.
-- **Concurrent Prediction Race Check:** Two simultaneous `POST /api/matches/demo/predictions` calls for the same open over returned exact `[201, 409]`; locked current over returned `409`.
-- **Live Fan Chat Check:** Abusive message returned `422` (0 persisted, 0 WS broadcasts). Six rapid valid messages returned `[201, 201, 201, 201, 201, 429]` with exact 5 WS broadcasts.
-- **Live Groq AI Probe (`qwen/qwen3.8-27b`):**
-  - Confirmed real LLM commentary generation (`seq=3527 source=AI`).
-  - Discovered Groq free-tier **10 RPM** limit triggered `429` when commentary ran uncapped on every 2.5s ball (24 balls/min). Added priority-aware `AiQuotaManager` (`AI_RPM_LIMIT=9`, `AI_COMMENTARY_RPM_LIMIT=4`) + `<think>` tag stripping + no-retry-on-429 for low-priority commentary so interactive Chat Moderation and Ask the Match always retain quota headroom.
-- **Live 50-Client WebSocket Fan-Out Load Test (`since=3641`, 8.5s, 3 live deliveries):**
-  - Clients: **50** | Live samples: **150**
-  - Latency: **p50 = 5 ms | p95 = 9 ms | max = 9 ms** (requirement: `< 1000 ms`)
-  - Duplicates: **0** | Out-of-order: **0** | Sequence gaps: **0** | Errors: **0**
-- **Frontend Visual Inspection:** Checked at `1440×900` desktop and `390×844` mobile — zero broken images, zero horizontal overflow, zero console/CSS errors on `http://localhost:5173`.
+- Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
+- Runs on push/PR to `main` or `master` (automated CI only — **production EC2 deployment is manual**).
+- Latest verified CI commit: **`cf9da22`** — **passed in 47 seconds**.
+
+## Live Integration Checks (Actual Results)
+
+- **Neon PostgreSQL & Restart Persistence:** Applied `0001_init` on Neon (`ap-southeast-1`); verified signup, scored prediction (`+3 pts`, `SCORED`), 4 accepted chat messages, and monotonic `lastSeq` (`472 → 473`) persisted cleanly across a backend restart.
+- **Predictions & Locking:** Invalid bucket `400`, locked current over `409`, valid upcoming over `201`, duplicate `409`, concurrent race `[201, 409]`.
+- **Fan Chat & Moderation:** Abusive message `422` (`0` persisted, `0` WS broadcasts); concurrent 6-message burst returned `429` with `Retry-After: 10`.
+- **Multi-Provider AI Stability (5-min run at 24 balls/min, 6-ball batch):** `33/33` batches succeeded, **`118/118` matured balls (`100.0%`) upgraded to `AI` commentary**, `0` permanent fallbacks, `0` overflow drops, `0` HTTP `429`s. Live failover verified to `gemma-4-26b-a4b-it` and Groq (`openai/gpt-oss-120b`, `openai/gpt-oss-safeguard-20b`).
+- **50-Client WebSocket Load Tests (Actual Runs):**
+  - Local Postgres (`since=7376`, 12s window): `50` clients, `250` live samples, **p50 = 3 ms | p95 = 7 ms | max = 8 ms**, `0` dupes/gaps/out-of-order/errors.
+  - Remote Neon (`since=404`, 35s window): `50` clients, `150` live samples, **p50 = 6 ms | p95 = 10 ms | max = 11 ms**, `0` dupes/gaps/out-of-order/errors. *(Note: an earlier 12s remote-Neon run returned `0` live samples because all 50 clients spent the initial ~12s completing remote snapshot queries before transitioning from `replaying` to `live`.)*
+- **Security Headers & JWT Probe:** Verified `content-security-policy: default-src 'none'...frame-ancestors 'none'`, `referrer-policy: no-referrer`, `x-frame-options: DENY`, `x-content-type-options: nosniff`, `HS256` token header, and `401` rejection on forged `alg: "none"` JWT.
+- **Mobile Responsiveness (`320px`, `375px`, `393px`, `430px`):** Tested routes `/`, `/dashboard`, `/leaderboard`, `/login`, `/signup`, `/about`, and `/privacy` with `body` `overflow-x-hidden` removed — **`0` page-level horizontal overflow**, `0` console errors, `0` failed HTTP requests. *(Other routes such as `/predictions`, `/admin`, `/admin/system`, and `/landing` were not re-measured across all four narrow viewports in that pass.)*

@@ -5,10 +5,11 @@ Krikbuzz Live uses the **native `ws` WebSocket server** (not Socket.IO) on the b
 ## Endpoint
 
 ```text
-ws://localhost:4000/ws?matchId=demo&since=0
+Local:    ws://localhost:4000/ws?matchId=demo&since=0
+Deployed: wss://krikbuzz-live-app.duckdns.org/ws?matchId=demo&since=0
 ```
 
-In production (HTTPS), use `wss://`.
+In production (HTTPS), always use `wss://`. Host Nginx forwards `/ws` directly to `http://127.0.0.1:4000/ws` with `Upgrade` / `Connection` headers and `86400s` read/send timeouts.
 
 Query parameters:
 - `matchId` — match identifier (default `demo`).
@@ -39,6 +40,12 @@ Sent after historical replay and buffered live events have been drained and the 
 
 #### `error`
 Sent immediately before closing with code `1008` on invalid query parameters or unknown match IDs.
+
+#### Auxiliary Live Events
+- `commentary` — asynchronous batched AI/fallback commentary update (`{ "type": "commentary", "matchId", "seq", "commentaryText", "commentarySource": "AI" | "FALLBACK" }`).
+- `chat` — accepted moderated fan chat message (`{ "type": "chat", "matchId", "message": { ... } }`).
+- `leaderboard` — live leaderboard snapshot pushed after an over/innings settles predictions.
+- `innings_summary` — 3 factual highlights generated when an innings finishes.
 
 ### Client → Server
 

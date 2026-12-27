@@ -1,32 +1,95 @@
-# Krikbuzz Live – AI-Powered Real-Time Cricket Match Centre
+# Krikbuzz Live – Real-Time Cricket Simulation Match Centre
 
-A production-ready, mobile-first real-time cricket broadcast centre built for the **Round 2 Full Stack Developer** hiring challenge. Features a self-built T20 match simulator (India vs Australia), native WebSocket streaming with gapless replay, over predictions & live leaderboard, moderated Fan Zone chat, and grounded Groq/Gemini AI commentary & analyst.
+An independent, mobile-first real-time cricket simulation application built by **Manvith R K** for the **Round 2 Full Stack Developer** hiring assessment. Features a self-built T20 match simulator (India vs Australia), native WebSocket streaming with gapless replay, over predictions & live leaderboard, moderated Fan Zone chat, and multi-provider AI commentary & analyst.
+
+> **Disclaimer:** Krikbuzz Live is an independent developer assessment project. It is **not** affiliated with or endorsed by Cricbuzz, BCCI, ICC, or any official cricket organization. All matches are simulated and predictions involve **no real money or wagering**.
 
 ![Stack](https://img.shields.io/badge/Stack-React%20%7C%20Express%20%7C%20WebSocket%20%7C%20PostgreSQL%20%7C%20Prisma-16A34A)
-![Tests](https://img.shields.io/badge/Tests-42%2F42%20Passing-22C55E)
+![Tests](https://img.shields.io/badge/Tests-51%2F51%20Passing-22C55E)
+![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2563EB)
 
-## Key Features
+## Developer Information
 
-- **M1 – Auth & RBAC:** JWT auth with `bcryptjs` hashing, `FAN` / `ADMIN` roles enforced server-side, public signup always assigns `FAN`, rate-limited auth endpoints.
+- **Name:** Manvith R K
+- **GitHub:** https://github.com/Manvithrk12
+- **LinkedIn:** https://www.linkedin.com/in/manvith-r-k-a25435255
+
+## Deployed Demo
+
+- **Live URL:** https://krikbuzz-live-app.duckdns.org/
+- **API Health:** https://krikbuzz-live-app.duckdns.org/api/health
+- **Hosting:** AWS EC2 (Ubuntu, Singapore `ap-southeast-1`) running Docker & Docker Compose
+- **Reverse Proxy & TLS:** Host Nginx with DuckDNS and Let's Encrypt HTTPS / WSS
+- **Database:** Neon PostgreSQL (`ap-southeast-1`, pooled + direct unpooled URLs)
+
+> **Status Note:** Google Safe Browsing / Search Console flagged the DuckDNS login page with a possible phishing warning. Transparency disclaimers, About & Privacy Policy pages, and security hardenings have been deployed, and a **security review request has been submitted and is currently pending** — the warning is not claimed as removed until independently cleared by Google.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["User Browser\n(HTTPS / WSS)"] --> DNS["DuckDNS\nkrikbuzz-live-app.duckdns.org"]
+    DNS --> Nginx["AWS EC2 Host Nginx\n(TLS Termination — Let's Encrypt)"]
+    Nginx -->|"/"| FE["Frontend Container\n(React + Vite + Nginx)\n127.0.0.1:8080"]
+    Nginx -->|"/api/* & /ws"| BE["Backend Container\n(Express + ws + Simulator)\n127.0.0.1:4000"]
+    BE -->|"DATABASE_URL / UNPOOLED"| Neon[("Neon PostgreSQL\n(Prisma ORM v6)")]
+    BE -->|"Primary / Fallback"| AI["AI Providers\n(Google Gemini / Gemma -> Groq)"]
+    GH["GitHub Push / PR"] --> CI["GitHub Actions CI\n(Typecheck, Build, 51 Tests)"]
+    CI -. "Manual Deploy (SSH)" .-> Nginx
+```
+
+## Key Features (M1–M7)
+
+- **M1 – Auth & RBAC:** JWT auth (`HS256`-pinned) with `bcryptjs` hashing, `FAN` / `ADMIN` roles enforced server-side, public signup always assigns `FAN`, rate-limited auth endpoints behind `trust proxy`.
 - **M2 – T20 Match Engine & Continuous Simulator:** Always-live `demo` match (IND vs AUS) ticking every 2.5s inside PostgreSQL transactions, accurate extras/strike/bowler rotation/CRR/RRR/stats, looping `MatchCycle` with globally increasing `lastSeq`, and crash recovery from persisted `Ball` rows.
 - **M3 – Native WebSocket Streaming & Replay:** RFC 6455 `ws` hub (`/ws?matchId=demo&since=N`), race-free replay with live event buffering, deduplication, heartbeat cleanup, backpressure limits, exponential-backoff reconnect, and 50-client load test.
 - **M4 – Over Predictions & Live Leaderboard:** Predict `0-5`, `6-10`, or `11+` runs for upcoming overs; server-side locking on first ball (even wides/no-balls); single-time atomic scoring (`10` exact / `3` adjacent / `0` mismatch, extras included); real-time WS leaderboard updates.
 - **M5 – Fan Zone Real-Time Chat:** Per-user rolling rate limit (**5 msgs / 10s** → HTTP `429`), two-stage moderation (deterministic filter + AI moderation → HTTP `422`), **fail-closed (`503`)** on AI outage so unmoderated messages are never published.
-- **M6 – Grounded AI Integration (Groq / Gemini):**
-  - Async ball commentary queue with priority-aware **quota manager** (`AI_RPM_LIMIT`, `AI_COMMENTARY_RPM_LIMIT`), Qwen `<think>` stripping, retries, and honest `AI` vs `FALLBACK` labels.
+- **M6 – Grounded Multi-Provider AI (`AI_PROVIDER=auto`):**
+  - Asynchronous **6-ball batched commentary** with independent per-`(provider, model)` RPM/TPM/RPD quota tracking, automatic failover (**Google Gemini → Gemma 4 → Groq**), delivery consistency & numeric grounding checks, restart recovery, and honest `AI` vs `FALLBACK` labels.
   - Grounded **Ask the Match** (`POST /api/matches/:id/ask`) computing verified stats from Postgres, numeric claim validation, prompt-injection defense, and explicit refusal when data is insufficient.
-  - Auto-generated 3-bullet **Innings Summaries**.
-- **M7 – Broadcast Cricket UI/UX:** Floodlit stadium hero, dynamic team themes, inline SVG flags, color-coded delivery pills, non-blocking `FOUR!` / `SIX!` / `WICKET!` flashes, mobile bottom tab bar, loading/empty/error states, ARIA live regions, and reduced-motion support.
+  - Auto-generated 3-bullet **Innings Summaries** at innings end.
+- **M7 – Broadcast Cricket UI/UX & Transparency:** Floodlit stadium hero, dynamic team themes, inline SVG flags, color-coded delivery pills, non-blocking `FOUR!` / `SIX!` / `WICKET!` flashes, mobile bottom tab bar (`0` page-level horizontal overflow tested on `/`, `/dashboard`, `/leaderboard`, `/login`, `/signup`, `/about`, and `/privacy` at `320px`, `375px`, `393px`, and `430px`), loading/empty/error states, ARIA live regions, reduced-motion support, global footer, and dedicated About & Privacy Policy pages.
 
 ## Tech Stack
 
 | Layer | Technologies |
 | --- | --- |
-| Frontend | React 18, Vite, TypeScript, Tailwind CSS, React Router, Axios, Lucide React, Native `WebSocket` |
-| Backend | Node.js, Express, TypeScript, `ws`, Zod, JWT, `bcryptjs`, Helmet, CORS |
-| Database | PostgreSQL (Neon / Docker), Prisma ORM v6 |
-| AI | Groq or Gemini REST API (server-side only, priority-aware quota manager) |
-| DevOps & Testing | Docker, Docker Compose, Nginx (HTTPS/WSS), GitHub Actions CI, Vercel, Vitest, Supertest |
+| Frontend | React 18, Vite 6, TypeScript 5, Tailwind CSS 3, React Router v6, Axios, Lucide React, Native `WebSocket` |
+| Backend | Node.js 20, Express 4, TypeScript 5, `ws` 8, Zod 3, `jsonwebtoken` 9 (`HS256`), `bcryptjs`, Helmet 8, CORS, `express-rate-limit` |
+| Database | PostgreSQL 16 (Neon cloud / Docker local), Prisma ORM v6 |
+| AI | Server-side multi-provider failover: Google AI (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemma-4-26b-a4b-it`, `gemma-4-31b-it`) with Groq backup (`openai/gpt-oss-120b`, `openai/gpt-oss-safeguard-20b`, `openai/gpt-oss-20b`) |
+| Infrastructure & CI | AWS EC2 (Ubuntu, `ap-southeast-1`), Docker & Docker Compose, Host Nginx, DuckDNS, Let's Encrypt TLS, GitHub Actions, Vitest 3, Supertest |
+
+## Security & Transparency Measures
+
+- **`bcryptjs` password hashing** (plus dummy `bcrypt.compare` when an email does not exist on login to mitigate timing-based user enumeration).
+- **JWT `HS256` algorithm enforcement** on both `jwt.sign` and `jwt.verify` (blocks `alg: "none"` / algorithm-confusion attacks).
+- **Server-side RBAC** (`FAN` / `ADMIN`); public signup strips any caller-supplied role and always creates `FAN`.
+- **Zod input validation** with `.strip()`, explicit length caps, and `express.json({ limit: '100kb' })`.
+- **Rate limiting** (`express-rate-limit` on `/api/auth/login` & `/api/auth/signup` with `trust proxy = 1` for real client IP behind Nginx, plus rolling 5 msgs / 10s chat limit).
+- **Helmet security headers** (strict API CSP `default-src 'none'`, `frame-ancestors 'none'`, `no-referrer`, `DENY` framing, `nosniff`).
+- **Direct Nginx API/WS routing** to `127.0.0.1:4000` (backend port stays off the public Internet; `/api/*` and `/ws` terminate TLS at host Nginx).
+- **Independent project disclaimers** placed prominently above both Login and Signup forms, in `index.html` metadata, and in the global footer.
+- **Dedicated `/about` and `/privacy` pages** explaining simulated data, non-affiliation, no real-money wagering, and exact data/auth/AI handling.
+- **Safe admin diagnostics** (`GET /api/admin/system-status`, `ADMIN`-only) with zero secret or credential exposure.
+
+## Application Routes
+
+| Route | Description |
+| --- | --- |
+| `/` | Live Match Centre (`IND vs AUS` scoreboard, commentary, scorecard, summary, Predict, Fan Zone, AI Analyst) |
+| `/landing` | Product Landing / Hero Page |
+| `/matches/:id` | Parameterized Match Centre route (defaults to `demo`) |
+| `/dashboard` | Match Centre Dashboard (personalized greeting, live score, progress bar, AI insights, stats, podium, quick access) |
+| `/status` | Alias rendering the Match Centre Dashboard |
+| `/leaderboard` | Top-3 Podium & Full Rankings |
+| `/predictions` | My Prediction History |
+| `/admin` | Admin Simulator Controls (`ADMIN` only) |
+| `/admin/system` | Admin System Diagnostics (`ADMIN` only — health, DB latency, WS counts, AI quotas, queue & moderation stats) |
+| `/login` · `/signup` | Split-Screen Auth Pages with independent assessment disclaimer |
+| `/about` | Independent Project Overview, Non-Affiliation & Simulated Match Notice |
+| `/privacy` | Privacy Policy & Actual Data Handling Summary |
 
 ## Quick Start (Local Development)
 
@@ -42,7 +105,14 @@ docker start krikbuzz-db
 Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env
 ```
-Update `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and (optional) `AI_PROVIDER=groq` + `AI_API_KEY` + `AI_MODEL` in `backend/.env`. **Never commit `.env` files.**
+Update `backend/.env` with your local or Neon credentials (**never commit `.env` files**):
+- `DATABASE_URL` — pooled connection string (or local Docker Postgres URL)
+- `DATABASE_URL_UNPOOLED` — **required by Prisma** (`directUrl` in `backend/prisma/schema.prisma`) for migrations against Neon; use the same URL locally
+- `JWT_SECRET` — random 32+ character string (required in production)
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` — used by `prisma:seed`
+- `AI_PROVIDER=auto`, `GEMINI_API_KEY`, and/or `GROQ_API_KEY` (optional; deterministic fallback is used when unset)
+
+*(Note: `backend/.env.example` currently lists `DATABASE_URL` only — add `DATABASE_URL_UNPOOLED` manually when copying it.)*
 
 ### 3. Install, Migrate & Seed
 ```powershell
@@ -60,14 +130,62 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-### 5. Pages
-- `/` — Live Match Centre (`IND vs AUS` broadcast scoreboard, commentary, scorecard, summary, Predict, Fan Zone, AI Analyst)
-- `/landing` — Product Landing / Hero Page
-- `/leaderboard` — Top-3 Podium & Full Rankings
-- `/predictions` — My Prediction History
-- `/admin` — Admin Simulator Controls (`ADMIN` only)
-- `/login` · `/signup` — Split-Screen Auth Pages
-- `/status` — Health Check & Diagnostics
+## Production Deployment (EC2 Docker Compose Override)
+
+On AWS EC2, a separate `docker-compose.prod.yml` override file (maintained on the server, not tracked in this local repository) disables the local `postgres` container via profile, binds containers strictly to loopback ports (`127.0.0.1:4000` and `127.0.0.1:8080`), and loads production environment variables from the **root server-side `.env` file** (`--env-file` / default Compose interpolation). Frontend API and WebSocket requests use **same-origin URLs** in production (empty `VITE_API_URL` / `VITE_WS_URL`), routed through host Nginx over HTTPS/WSS.
+
+Actual `docker-compose.prod.yml` structure (variable interpolation only — no secrets):
+
+```yaml
+services:
+  postgres:
+    profiles:
+      - local
+  backend:
+    depends_on: !reset {}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Required}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:?Required}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?Required}
+      JWT_SECRET: ${JWT_SECRET:?Required}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Required}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Required}
+    ports: !override
+      - "127.0.0.1:4000:4000"
+  frontend:
+    ports: !override
+      - "127.0.0.1:8080:80"
+```
+
+Deploy updates manually on EC2:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml build backend frontend
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps backend frontend
+```
+
+## CI & Testing
+
+- **Automated CI (GitHub Actions — [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** Runs on every push/PR to `main` or `master` (backend Prisma validate/generate, typecheck, build, and Vitest suite; frontend typecheck and Vite build).
+- **Latest Verified CI Run:** Commit `cf9da22` — **passed in 47 seconds** (automated CI only; **production EC2 deployment is manual**).
+- **Local Verification:** `npm --prefix backend test` — **10 test files, 51/51 tests passing**.
+- **Run tests locally:**
+  ```bash
+  npm --prefix backend test
+  npm --prefix backend run test:ws-load
+  npm run typecheck
+  npm run build
+  ```
+
+## Known Limitations
+
+- **Simulated data only:** Matches, scores, and player figures are generated by a self-built simulator, not official live cricket feeds.
+- **External AI availability & quotas:** Free-tier AI providers may hit rate limits or temporary outages; multi-provider failover mitigates this, and deterministic fallback commentary is explicitly labelled `FALLBACK` / `Auto` (never `AI`).
+- **Fail-closed chat moderation:** If all configured AI moderation providers are unavailable, chat returns HTTP `503` rather than publishing unmoderated messages.
+- **JWT stored in `localStorage`:** Compatible with the Bearer-token evaluation contract; migrating to `HttpOnly; Secure; SameSite` cookies would require a broader architectural change.
+- **Dependency audit findings:** `npm audit --omit=dev` flags high/moderate advisories requiring breaking major upgrades (`zod@4`, `react-router-dom@7`, and Prisma CLI/config transitive deps `deepmerge-ts`/`effect`), which require separate regression assessment before upgrading.
+- **Pending Google Safe Browsing review:** A security review request has been submitted in Google Search Console following the transparency and security updates and is currently **pending**. Do not assume the warning is cleared until independently verified.
+- **Single-instance in-memory WS hub & rate limiter:** Verified for 50 simultaneous clients (`max 8 ms` local / `max 11 ms` Neon fan-out in live tests); horizontal scaling across multiple nodes requires Redis Pub/Sub and a Redis-backed rate limiter.
 
 ## Documentation
 
@@ -77,6 +195,6 @@ npm run dev:frontend
 - [WebSocket Protocol & Replay](docs/websocket.md)
 - [AI Guardrails & Quota Safety](docs/ai-guardrails.md)
 - [Testing Guide & Results](docs/testing.md)
-- [Deployment Guide (Docker, Neon, EC2, Vercel)](docs/deployment.md)
+- [Deployment Guide (Docker, Neon, EC2, Nginx)](docs/deployment.md)
 - [20-Minute Technical Walkthrough & Interview Guide](docs/walkthrough.md)
 - [Progress & Requirement Traceability](docs/progress.md)

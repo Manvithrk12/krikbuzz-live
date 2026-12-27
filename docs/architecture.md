@@ -1,51 +1,44 @@
 # Architecture Overview
 
-Krikbuzz Live uses a clean monorepo structure separating the **React + Vite client** from the **Express + WebSocket backend**.
+Krikbuzz Live uses a clean monorepo separating the **React + Vite client** from the **Express + native WebSocket backend**, deployed via Docker Compose behind host Nginx on AWS EC2 (`ap-southeast-1`, Singapore).
 
-## High-Level Target Architecture
-
-```mermaid
-flowchart LR
-    Client["React + Vite Client\n(Vercel)"] -->|REST HTTPS| API["Express API\n(Node.js + TypeScript)"]
-    Client <-->|Native WebSocket WSS| WSHub["WebSocket Hub\n(ws)"]
-    API --> Services["Domain Services\n(Auth, Match Engine, Predictions, Chat, AI)"]
-    Sim["Continuous T20 Simulator"] --> Engine["Match Engine"]
-    Engine --> DB[("PostgreSQL (Neon)\nvia Prisma ORM")]
-    Services --> DB
-    Engine --> WSHub
-    Services --> AI["AI Service\n(Gemini / Groq)"]
-    AI --> WSHub
-    WSHub -. Optional Scaling .-> Redis[("Redis Pub/Sub")]
-```
-
-## Phase 0 Active Slice
-
-In Phase 0, the foundation is intentionally minimal and verified end to end:
+## Production Deployment Architecture
 
 ```mermaid
 flowchart LR
-    Browser["Browser (localhost:5173)"] --> Vite["React + Vite Frontend"]
-    Vite -->|Axios GET /api/health| Express["Express API (localhost:4000)"]
-    Express -->|200 OK {"status":"ok"}| Vite
+    Browser["User Browser\n(HTTPS / WSS)"] --> DNS["DuckDNS\nkrikbuzz-live-app.duckdns.org"]
+    DNS --> Nginx["AWS EC2 Host Nginx\n(Let's Encrypt TLS Termination)"]
+    Nginx -->|"/"| FE["Frontend Container\n(React + Vite + Nginx)\n127.0.0.1:8080"]
+    Nginx -->|"/api/* & /ws"| BE["Backend Container\n(Express + ws + Simulator)\n127.0.0.1:4000"]
+    BE -->|"DATABASE_URL / UNPOOLED"| Neon[("Neon PostgreSQL\nvia Prisma ORM v6")]
+    BE -->|"Primary -> Fallback"| AI["Multi-Provider AI\n(Gemini -> Gemma -> Groq)"]
+    GH["GitHub Push / PR"] --> CI["GitHub Actions CI\n(Typecheck, Build, 51 Tests)"]
+    CI -. "Manual SSH Deploy" .-> Nginx
+    BE -. "Future Scaling" .-> Redis[("Redis Pub/Sub & Rate Limit")]
 ```
 
-## Backend Layering Rules
+## Internal Backend Layering
 
-To keep code easy to understand and interview-ready, business logic stays out of routes and controllers:
+To keep business logic modular and interview-ready, concerns stay strictly separated:
 
-1. **Routes** (`src/routes/`) — map HTTP verbs/paths to middleware and controllers.
-2. **Controllers** (`src/controllers/`) — parse validated inputs, call services, return HTTP status codes and JSON payloads.
-3. **Services** (`src/services/`, added in Phases 1–6) — contain business logic (auth, cricket rules, predictions, moderation, AI orchestration).
-4. **Repositories / Prisma** (`src/db/` or `prisma/`, added in Phase 1) — database access and transactions.
-5. **Config & Middleware** (`src/config/`, `src/middleware/`) — validated env config, Helmet, CORS, error handling, auth/role guards.
+1. **Routes** (`backend/src/routes/`) — map HTTP paths to middleware (`authenticate`, `requireRole`, rate limiters) and controllers.
+2. **Controllers** (`backend/src/controllers/`) — validate request payloads with Zod, invoke services, and return clean HTTP status codes and JSON.
+3. **Services** (`backend/src/services/`) — house domain logic (`AuthService`, `MatchService`, `MatchSimulatorService`, `PredictionService`, `ChatService`, `ChatModerationService`, `CommentaryService`, `AskMatchService`, `InningsSummaryService`, `SystemStatusService`, and `aiProvider.service.ts`).
+4. **Match Engine** (`backend/src/engine/cricketEngine.ts`) — pure TypeScript cricket rules and state reconstruction from persisted `Ball` rows.
+5. **Repositories & Prisma** (`backend/src/repositories/`, `backend/src/db/`, `backend/prisma/`) — database queries, unique constraints, and transactions.
+6. **WebSocket Hub** (`backend/src/ws/wsHub.ts`) — native `ws` server with pre-query `replaying` registration, `liveBuffer`, heartbeat cleanup, and backpressure protection.
+7. **Config & Middleware** (`backend/src/config/env.ts`, `backend/src/middleware/`) — Zod env validation, `trust proxy = 1`, Helmet CSP/security headers, CORS, JWT verification (`HS256`), and centralized error handling.
 
-## Environment Variables
+## Key Environment Variables
 
-### Backend (`backend/.env.example`)
-- `NODE_ENV` — `development` | `test` | `production`
-- `PORT` — HTTP server port (default `4000`)
-- `FRONTEND_ORIGIN` — comma-separated list of allowed CORS origins (default `http://localhost:5173`)
+### Backend (`backend/.env`)
+- **Core:** `NODE_ENV`, `PORT` (`4000`), `FRONTEND_ORIGIN` (comma-separated allowed CORS origins)
+- **Database:** `DATABASE_URL` (pooled Neon URL or local Postgres), `DATABASE_URL_UNPOOLED` (**required by Prisma** `directUrl` for migrations)
+- **Auth:** `JWT_SECRET` (min 32 chars in production), `JWT_EXPIRES_IN` (`7d`), `BCRYPT_ROUNDS` (`10`), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`
+- **Simulator:** `SIMULATOR_INTERVAL_MS` (`2500`), `SIMULATOR_AUTO_START` (`true`)
+- **Multi-Provider AI:** `AI_PROVIDER` (`auto` | `gemini` | `groq` | `none`), `GEMINI_API_KEY`, `GROQ_API_KEY`, per-workload model vars (`GEMINI_*_MODEL`, `GEMINI_*_FALLBACK_MODEL`, `GROQ_*_MODEL`), `AI_TIMEOUT_MS`, `AI_RPM_LIMIT`, `AI_COMMENTARY_RPM_LIMIT`, `AI_RPD_LIMIT`, `AI_TPM_LIMIT`, `AI_COMMENTARY_BATCH_SIZE`, `AI_COMMENTARY_BATCH_WAIT_MS`, `AI_COMMENTARY_MAX_QUEUE`
+- **Chat:** `CHAT_RATE_LIMIT_MAX` (`5`), `CHAT_RATE_LIMIT_WINDOW_MS` (`10000`)
 
-### Frontend (`frontend/.env.example`)
-- `VITE_API_URL` — backend REST base URL (default `http://localhost:4000`)
-- `VITE_WS_URL` — backend WebSocket URL (default `ws://localhost:4000/ws`, used from Phase 3)
+### Frontend (`frontend/.env`)
+- In **production**, API and WebSocket requests use **same-origin URLs** (`VITE_API_URL=""` and `VITE_WS_URL=""`), so the browser sends requests to `https://krikbuzz-live-app.duckdns.org/api/*` and `wss://krikbuzz-live-app.duckdns.org/ws`, routed by host Nginx to `127.0.0.1:4000`.
+- For **local development**, set `VITE_API_URL=http://localhost:4000` (no trailing slash) and `VITE_WS_URL=ws://localhost:4000/ws`.

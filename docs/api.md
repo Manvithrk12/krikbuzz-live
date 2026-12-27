@@ -1,6 +1,7 @@
 # API Reference
 
-Base URL (local): `http://localhost:4000`
+Base URL (local): `http://localhost:4000`  
+Base URL (deployed): `https://krikbuzz-live-app.duckdns.org`
 
 Protected endpoints expect the header:
 
@@ -8,7 +9,13 @@ Protected endpoints expect the header:
 Authorization: Bearer <JWT_TOKEN>
 ```
 
-## Implemented Endpoints (Phases 0–2)
+Security baseline applied across all API routes:
+- `trust proxy = 1` so `express-rate-limit` uses real client IPs behind Nginx.
+- Explicit Helmet headers (`default-src 'none'`, `frame-ancestors 'none'`, `no-referrer`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`).
+- JWT strictly pinned to `HS256` on both sign and verify (`alg: "none"` rejected with `401`).
+- Dummy `bcrypt.compare` when an email is not found on login (mitigates timing-based user enumeration rather than guaranteeing constant-time authentication).
+
+## Implemented Endpoints
 
 ### Health
 
@@ -42,7 +49,7 @@ Returns `{ "user": { ... } }` for the authenticated Bearer token.
 
 ---
 
-### Matches & Simulator (Phase 2)
+### Matches & Simulator
 
 #### `GET /api/matches`
 Returns all matches with live scoreboard snapshots (including `demo`: India vs Australia T20).
@@ -109,14 +116,14 @@ Errors: `401` unauthenticated, `403` non-admin (`FAN`), `400` invalid payload, `
 
 ---
 
-### WebSocket (Phase 3)
+### WebSocket
 
 #### `WS /ws?matchId=demo&since=0`
 Native WebSocket live feed with ordered replay and live event buffering. Every ball event contains `{ "type": "ball", "seq": <number>, "ball": {...}, "scoreboard": {...} }`. See [websocket.md](websocket.md) for full protocol and replay sequence diagram.
 
 ---
 
-### Predictions & Leaderboard (Phase 4)
+### Predictions & Leaderboard
 
 #### `POST /api/matches/:id/predictions` *(Protected)*
 Submit one prediction for an upcoming over in the active match cycle.
@@ -148,7 +155,7 @@ Returns the current user's prediction history, total points, exact/adjacent hits
 
 ---
 
-### Fan Chat (Phase 5)
+### Fan Chat
 
 #### `GET /api/matches/:id/chat`
 Returns the latest 50 accepted fan chat messages in ascending chronological order (`{ "messages": [...] }`).
@@ -191,7 +198,7 @@ Errors: `401` unauthenticated, `403` non-admin (`FAN`).
 
 ---
 
-### AI Features (Phase 6)
+### AI Features
 
 #### `POST /api/matches/:id/ask`
 Grounded conversational assistant answering match questions using verified backend statistics only.

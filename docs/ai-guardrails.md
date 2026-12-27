@@ -1,6 +1,6 @@
 # AI Guardrails & Safety Architecture
 
-Krikbuzz Live integrates server-side AI (`gemini` or `groq`, configured via `AI_PROVIDER` and `AI_API_KEY`) across four capabilities, with strict grounding, privacy, and failure-handling guarantees.
+Krikbuzz Live integrates server-side AI with a **multi-provider failover architecture** (`AI_PROVIDER=auto`, using Google AI Gemini/Gemma as primary and Groq as backup via `GEMINI_API_KEY` and `GROQ_API_KEY`), with strict grounding, privacy, and failure-handling guarantees.
 
 ## 1. Server-Side Only
 - All LLM API calls happen exclusively inside [`aiProvider.service.ts`](../backend/src/services/aiProvider.service.ts).
@@ -9,7 +9,7 @@ Krikbuzz Live integrates server-side AI (`gemini` or `groq`, configured via `AI_
 
 ## 2. Batched Asynchronous Ball Commentary
 - **Never blocks broadcasting:** `wsHub.broadcastBall(event)` executes first; temporary honest `FALLBACK` commentary is persisted/emitted immediately so fans never wait for AI.
-- **6-ball structured JSON batching:** `CommentaryService` queues deliveries and processes up to **6 balls per single AI request** (`AI_COMMENTARY_BATCH_SIZE=6`, max wait `AI_COMMENTARY_BATCH_WAIT_MS=12000`, queue cap `AI_COMMENTARY_MAX_QUEUE=60`), cutting API calls by **6×**.
+- **6-ball structured JSON batching:** `CommentaryService` queues deliveries and processes up to **6 balls per single AI request** (`AI_COMMENTARY_BATCH_SIZE=6`, default wait `AI_COMMENTARY_BATCH_WAIT_MS=10000`, queue cap `AI_COMMENTARY_MAX_QUEUE=60`), cutting API calls by **6×**.
 - **Exact-once sequence validation:** Rejects duplicate or unknown `seq` values in the JSON array and validates numeric claims per ball via `areNumericClaimsGrounded()`.
 - **Restart recovery:** On boot, `recoverPending()` re-queues recent balls still marked `FALLBACK` or `NULL`.
 - **Seamless live upgrade:** Valid AI lines overwrite `commentaryText`/`commentarySource = "AI"` in PostgreSQL and push a separate `commentary` WebSocket event that updates existing React rows in place with zero duplicate deliveries.
