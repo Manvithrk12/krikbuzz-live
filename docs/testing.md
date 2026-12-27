@@ -40,7 +40,7 @@ npm run build
 
 ## Live Integration Checks (Actual Results)
 
-- **Neon PostgreSQL & Restart Persistence:** Applied `0001_init` on Neon (`ap-southeast-1`); verified signup, scored prediction (`+3 pts`, `SCORED`), 4 accepted chat messages, and monotonic `lastSeq` (`472 → 473`) persisted cleanly across a backend restart.
+- **Previous Cloud Neon Check (pre-migration):** Applied `0001_init` on Neon (`ap-southeast-1`); verified signup, scored prediction (`+3 pts`, `SCORED`), 4 accepted chat messages, and monotonic `lastSeq` (`472 → 473`) persisted cleanly across a backend restart. *(Production later migrated to self-hosted PostgreSQL 16 on EC2 after Neon's 5 GB monthly transfer quota was exhausted; fresh DB initialized.)*
 - **Predictions & Locking:** Invalid bucket `400`, locked current over `409`, valid upcoming over `201`, duplicate `409`, concurrent race `[201, 409]`.
 - **Fan Chat & Moderation:** Abusive message `422` (`0` persisted, `0` WS broadcasts); concurrent 6-message burst returned `429` with `Retry-After: 10`.
 - **Multi-Provider AI Stability (5-min run at 24 balls/min, 6-ball batch):** `33/33` batches succeeded, **`118/118` matured balls (`100.0%`) upgraded to `AI` commentary**, `0` permanent fallbacks, `0` overflow drops, `0` HTTP `429`s. Live failover verified to `gemma-4-26b-a4b-it` and Groq (`openai/gpt-oss-120b`, `openai/gpt-oss-safeguard-20b`).

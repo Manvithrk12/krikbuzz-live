@@ -7,10 +7,20 @@ Krikbuzz Live uses a clean monorepo separating the **React + Vite client** from 
 ```mermaid
 flowchart LR
     Browser["User Browser\n(HTTPS / WSS)"] --> DNS["DuckDNS\nkrikbuzz-live-app.duckdns.org"]
-    DNS --> Nginx["AWS EC2 Host Nginx\n(Let's Encrypt TLS Termination)"]
-    Nginx -->|"/"| FE["Frontend Container\n(React + Vite + Nginx)\n127.0.0.1:8080"]
-    Nginx -->|"/api/* & /ws"| BE["Backend Container\n(Express + ws + Simulator)\n127.0.0.1:4000"]
-    BE -->|"DATABASE_URL / UNPOOLED"| Neon[("Neon PostgreSQL\nvia Prisma ORM v6")]
+    subgraph EC2["AWS EC2 (t3.small, Ubuntu, ap-southeast-1)"]
+        Nginx["Host Nginx Reverse Proxy\n(Let's Encrypt TLS Termination)"]
+        subgraph Docker["Private Docker Network (krikbuzz_internal)"]
+            FE["Frontend Container\n(React + Vite + Nginx)\n127.0.0.1:8080"]
+            BE["Backend Container\n(Express + ws + Simulator)\n127.0.0.1:4000"]
+            PG[("PostgreSQL 16 Alpine\npostgres:5432 (no public port)\nshared_buffers=128MB, max_conn=50")]
+            VOL[("Persistent Volume\npostgres_data")]
+            PG --- VOL
+        end
+        Nginx -->|"/"| FE
+        Nginx -->|"/api/* & /ws"| BE
+        BE -->|"DATABASE_URL & UNPOOLED"| PG
+    end
+    DNS --> Nginx
     BE -->|"Primary -> Fallback"| AI["Multi-Provider AI\n(Gemini -> Gemma -> Groq)"]
     GH["GitHub Push / PR"] --> CI["GitHub Actions CI\n(Typecheck, Build, 51 Tests)"]
     CI -. "Manual SSH Deploy" .-> Nginx
@@ -33,7 +43,7 @@ To keep business logic modular and interview-ready, concerns stay strictly separ
 
 ### Backend (`backend/.env`)
 - **Core:** `NODE_ENV`, `PORT` (`4000`), `FRONTEND_ORIGIN` (comma-separated allowed CORS origins)
-- **Database:** `DATABASE_URL` (pooled Neon URL or local Postgres), `DATABASE_URL_UNPOOLED` (**required by Prisma** `directUrl` for migrations)
+- **Database:** `DATABASE_URL` and `DATABASE_URL_UNPOOLED` (both point to `postgres:5432` on the private EC2 Docker network; for optional Neon cloud deployments, use pooled + direct URLs respectively)
 - **Auth:** `JWT_SECRET` (min 32 chars in production), `JWT_EXPIRES_IN` (`7d`), `BCRYPT_ROUNDS` (`10`), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`
 - **Simulator:** `SIMULATOR_INTERVAL_MS` (`2500`), `SIMULATOR_AUTO_START` (`true`)
 - **Multi-Provider AI:** `AI_PROVIDER` (`auto` | `gemini` | `groq` | `none`), `GEMINI_API_KEY`, `GROQ_API_KEY`, per-workload model vars (`GEMINI_*_MODEL`, `GEMINI_*_FALLBACK_MODEL`, `GROQ_*_MODEL`), `AI_TIMEOUT_MS`, `AI_RPM_LIMIT`, `AI_COMMENTARY_RPM_LIMIT`, `AI_RPD_LIMIT`, `AI_TPM_LIMIT`, `AI_COMMENTARY_BATCH_SIZE`, `AI_COMMENTARY_BATCH_WAIT_MS`, `AI_COMMENTARY_MAX_QUEUE`

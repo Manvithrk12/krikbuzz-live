@@ -12,8 +12,9 @@
 | Phase 5 | Fan Chat | Complete & Verified |
 | Phase 6 | AI Integration | Complete & Verified (Batched Commentary + Grounded Q&A) |
 | Phase 7 | UI/UX Polishing | Complete & Verified (Broadcast Cricket Redesign + Dashboard) |
-| Phase 8 | Testing and Deployment | Complete & Verified (EC2 + Docker + Host Nginx + DuckDNS + Neon) |
+| Phase 8 | Testing and Deployment | Complete & Verified (EC2 `t3.small` + Docker + Host Nginx + DuckDNS) |
 | Phase 8.1 | Google AI + Groq Multi-Provider Integration | Complete & Verified (Live Failover Tested) |
+| DB Migration | Neon Free Tier (5 GB quota exhausted) → Self-Hosted PostgreSQL 16 on EC2 | Complete (fresh DB initialized; prior Neon data not transferred) |
 | Security & Transparency Pass | Disclaimers, About/Privacy, Auth Hardening, Mobile Overflow Fix | Deployed; Google Safe Browsing Review **Pending** |
 | Optional Extensions | Redis Pub/Sub, PWA, Push, Voice | Not Started |
 
@@ -33,4 +34,4 @@
 ## CI Summary
 
 - **GitHub Actions:** Commit `cf9da22` passed in **47 seconds** (backend `51/51` tests + typecheck + build; frontend typecheck + build).
-- **Deployment:** Manual SSH deploy on AWS EC2 using `docker compose -f docker-compose.yml -f docker-compose.prod.yml`.
+- **Deployment:** Manual SSH deploy on AWS EC2 (`t3.small`, Singapore) using `docker compose -f docker-compose.ec2.yml`.

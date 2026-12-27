@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Krikbuzz Live uses **PostgreSQL** (hosted on Neon in production) with **Prisma ORM v6**.
+Krikbuzz Live uses **PostgreSQL 16 Alpine** (self-hosted inside Docker on AWS EC2 in production; Neon supported as an optional alternative) with **Prisma ORM v6**.
 
 Schema file: [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma)  
 Initial migration: [`backend/prisma/migrations/0001_init/migration.sql`](../backend/prisma/migrations/0001_init/migration.sql)  
@@ -97,13 +97,28 @@ Accepted (moderated) fan chat messages tied to a match and user.
 Stores 3 verified factual highlights at the end of an innings (Phase 6 optional/good-to-have).
 - **Constraints:** `inningsId` unique (one summary per innings), `source` tracks `AI` vs `FALLBACK`.
 
-## Connection Configuration (Neon)
+## Connection Configuration (EC2 Self-Hosted & Optional Neon)
 
 Prisma requires two environment variables in [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma):
-- `DATABASE_URL` — pooled connection string used by the runtime API and simulator (`?sslmode=require`).
-- `DATABASE_URL_UNPOOLED` — direct (non-pooled) connection string configured as `directUrl` for Prisma migrations (`prisma migrate deploy`).
+- `DATABASE_URL` — runtime connection string used by the API and continuous simulator.
+- `DATABASE_URL_UNPOOLED` — direct connection string configured as `directUrl` for Prisma migrations (`prisma migrate deploy`).
 
-*(For local Docker PostgreSQL, both variables may point to the same local connection string.)*
+- **Production (self-hosted Docker on EC2):** Both variables point to the private Docker service `postgres:5432` (no public port, persistent volume `postgres_data`, `shared_buffers=128MB`, `max_connections=50`).
+- **Optional Neon alternative:** Set `DATABASE_URL` to Neon's pooled URL (`?sslmode=require`) and `DATABASE_URL_UNPOOLED` to Neon's direct URL (`?sslmode=require`).
+- **Local Docker PostgreSQL:** Both variables point to `localhost:5432`.
+
+> **Migration History Note:** Production migrated from Neon PostgreSQL after its free-tier monthly **5 GB network transfer quota** was exhausted. A **fresh PostgreSQL 16 database was initialized** on EC2 via `prisma migrate deploy` and `prisma seed`; prior Neon data was **not** transferred.
+
+## Backup & Recovery (Self-Hosted EC2)
+
+```bash
+# Compressed backup into ./backups/ (excluded from Git via .gitignore)
+mkdir -p backups
+docker exec krikbuzz-postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "backups/krikbuzz-$(date +%F-%H%M).sql.gz"
+
+# Restore into the running PostgreSQL container (verify target DB before running)
+gunzip -c backups/krikbuzz-YYYY-MM-DD-HHMM.sql.gz | docker exec -i krikbuzz-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
 
 ## Running Migrations & Seed
 

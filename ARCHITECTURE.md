@@ -9,17 +9,27 @@
 ```mermaid
 flowchart LR
     Browser["User Browser\n(HTTPS / WSS)"] --> DNS["DuckDNS\nkrikbuzz-live-app.duckdns.org"]
-    DNS --> Nginx["AWS EC2 Host Nginx\n(Let's Encrypt TLS Termination)"]
-    Nginx -->|"/"| FE["Frontend Container\n(React + Vite + Nginx)\n127.0.0.1:8080"]
-    Nginx -->|"/api/* & /ws"| BE["Backend Container\n(Express + ws + Simulator)\n127.0.0.1:4000"]
-    BE -->|"DATABASE_URL / UNPOOLED"| Neon[("Neon PostgreSQL\nvia Prisma ORM v6")]
+    subgraph EC2["AWS EC2 (t3.small, Ubuntu, ap-southeast-1)"]
+        Nginx["Host Nginx Reverse Proxy\n(Let's Encrypt TLS Termination)"]
+        subgraph Docker["Private Docker Network (krikbuzz_internal)"]
+            FE["Frontend Container\n(React + Vite + Nginx)\n127.0.0.1:8080"]
+            BE["Backend Container\n(Express + ws + Simulator)\n127.0.0.1:4000"]
+            PG[("PostgreSQL 16 Alpine\npostgres:5432 (no public port)\nshared_buffers=128MB, max_conn=50")]
+            VOL[("Persistent Volume\npostgres_data")]
+            PG --- VOL
+        end
+        Nginx -->|"/"| FE
+        Nginx -->|"/api/* & /ws"| BE
+        BE -->|"DATABASE_URL & UNPOOLED"| PG
+    end
+    DNS --> Nginx
     BE -->|"Primary -> Fallback"| AI["Multi-Provider AI\n(Gemini -> Gemma -> Groq)"]
     GH["GitHub Push / PR"] --> CI["GitHub Actions CI\n(Typecheck, Build, 51 Tests)"]
     CI -. "Manual SSH Deploy" .-> Nginx
     BE -. "Future Horizontal Scaling" .-> Redis[("Redis Pub/Sub & Rate Limit")]
 ```
 
-In production on AWS EC2 (`ap-southeast-1`, Singapore), frontend API and WebSocket requests use **same-origin URLs** (`VITE_API_URL=""`, `VITE_WS_URL=""`) so host Nginx terminates TLS once and proxies `/api/*` and `/ws` directly to the backend container bound to `127.0.0.1:4000`.
+In production on AWS EC2 (`t3.small`, Ubuntu, `ap-southeast-1` Singapore), frontend API and WebSocket requests use **same-origin URLs** (`VITE_API_URL=""`, `VITE_WS_URL=""`) so host Nginx terminates TLS once and proxies `/api/*` and `/ws` directly to the backend container bound to `127.0.0.1:4000`. PostgreSQL 16 Alpine runs inside the same EC2 instance on a private Docker bridge network (`postgres:5432`, persistent volume `postgres_data`, no publicly exposed port). *(Migrated from Neon after its free-tier 5 GB monthly transfer quota was exhausted; fresh DB initialized — prior Neon data was not transferred.)*
 
 ### Backend Layering
 1. **Routes (`backend/src/routes/`)** — Map HTTP paths to middleware (`authenticate`, `requireRole`, rate limiters) and controllers.
@@ -34,7 +44,7 @@ In production on AWS EC2 (`ap-southeast-1`, Singapore), frontend API and WebSock
 
 ## 2. Database Model & Relationships
 
-PostgreSQL 16 (Neon in production, Docker locally) managed by **Prisma ORM v6** ([`backend/prisma/schema.prisma`](backend/prisma/schema.prisma)). Migrations use `directUrl = env("DATABASE_URL_UNPOOLED")` while runtime queries use `url = env("DATABASE_URL")`.
+PostgreSQL 16 Alpine (self-hosted inside Docker on EC2 in production; Neon supported as an optional alternative) managed by **Prisma ORM v6** ([`backend/prisma/schema.prisma`](backend/prisma/schema.prisma)). Both `DATABASE_URL` and `DATABASE_URL_UNPOOLED` (`directUrl`) point to `postgres:5432` inside the private Docker network (for Neon, use pooled + direct URLs respectively).
 
 ```mermaid
 erDiagram

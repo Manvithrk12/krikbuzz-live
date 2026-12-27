@@ -1,0 +1,108 @@
+# Production Docker Compose configuration for AWS EC2 (t3.small, Ubuntu, Singapore)
+# Runs self-hosted PostgreSQL 16 Alpine inside a private Docker network (no public DB port).
+# Host Nginx handles TLS termination (Let's Encrypt) and proxies to 127.0.0.1:8080 / 127.0.0.1:4000.
+#
+# Usage (from repository root with root .env file):
+#   docker compose -f docker-compose.ec2.yml build backend frontend
+#   docker compose -f docker-compose.ec2.yml up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: krikbuzz-postgres
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - max_connections=50
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+    # No host port mapping: reachable only on the private Docker network at postgres:5432
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - krikbuzz_internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: krikbuzz-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?Required}
+      DATABASE_URL: postgresql://${POSTGRES_USER:?Required}:${POSTGRES_PASSWORD:?Required}@postgres:5432/${POSTGRES_DB:?Required}?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://${POSTGRES_USER:?Required}:${POSTGRES_PASSWORD:?Required}@postgres:5432/${POSTGRES_DB:?Required}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Required}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-10}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Required}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Required}
+      ADMIN_NAME: ${ADMIN_NAME:-Match Admin}
+      SIMULATOR_INTERVAL_MS: ${SIMULATOR_INTERVAL_MS:-2500}
+      SIMULATOR_AUTO_START: ${SIMULATOR_AUTO_START:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-auto}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_COMMENTARY_MODEL: ${GEMINI_COMMENTARY_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_MODERATION_MODEL: ${GEMINI_MODERATION_MODEL:-gemini-3.1-flash-lite}
+      GEMINI_ASK_MODEL: ${GEMINI_ASK_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_COMMENTARY_FALLBACK_MODEL: ${GEMINI_COMMENTARY_FALLBACK_MODEL:-gemma-4-26b-a4b-it}
+      GEMINI_MODERATION_FALLBACK_MODEL: ${GEMINI_MODERATION_FALLBACK_MODEL:-gemma-4-31b-it}
+      GEMINI_ASK_FALLBACK_MODEL: ${GEMINI_ASK_FALLBACK_MODEL:-gemini-3.1-flash-lite}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_COMMENTARY_MODEL: ${GROQ_COMMENTARY_MODEL:-openai/gpt-oss-120b}
+      GROQ_MODERATION_MODEL: ${GROQ_MODERATION_MODEL:-openai/gpt-oss-safeguard-20b}
+      GROQ_ASK_MODEL: ${GROQ_ASK_MODEL:-openai/gpt-oss-20b}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-12000}
+      AI_RPM_LIMIT: ${AI_RPM_LIMIT:-10}
+      AI_COMMENTARY_RPM_LIMIT: ${AI_COMMENTARY_RPM_LIMIT:-5}
+      AI_RPD_LIMIT: ${AI_RPD_LIMIT:-100}
+      AI_TPM_LIMIT: ${AI_TPM_LIMIT:-8000}
+      AI_COMMENTARY_BATCH_SIZE: ${AI_COMMENTARY_BATCH_SIZE:-6}
+      AI_COMMENTARY_BATCH_WAIT_MS: ${AI_COMMENTARY_BATCH_WAIT_MS:-10000}
+      AI_COMMENTARY_MAX_QUEUE: ${AI_COMMENTARY_MAX_QUEUE:-60}
+      CHAT_RATE_LIMIT_MAX: ${CHAT_RATE_LIMIT_MAX:-5}
+      CHAT_RATE_LIMIT_WINDOW_MS: ${CHAT_RATE_LIMIT_WINDOW_MS:-10000}
+    ports:
+      - "127.0.0.1:4000:4000"
+    networks:
+      - krikbuzz_internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+        VITE_WS_URL: ""
+    container_name: krikbuzz-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:8080:80"
+    networks:
+      - krikbuzz_internal
+
+networks:
+  krikbuzz_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:

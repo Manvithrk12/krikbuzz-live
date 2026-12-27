@@ -20,6 +20,26 @@ build/
 !.env.example
 !**/.env.example
 
+# Keys, certificates & credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+credentials*.json
+*secret*.json
+
+# Database dumps & backups (keep Prisma migrations!)
+backups/
+**/backups/
+*.dump
+*.bak
+*.backup
+*.sql
+*.sql.gz
+!backend/prisma/migrations/**/*.sql
+
 # Logs
 *.log
 npm-debug.log*

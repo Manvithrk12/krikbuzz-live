@@ -18,9 +18,9 @@ An independent, mobile-first real-time cricket simulation application built by *
 
 - **Live URL:** https://krikbuzz-live-app.duckdns.org/
 - **API Health:** https://krikbuzz-live-app.duckdns.org/api/health
-- **Hosting:** AWS EC2 (Ubuntu, Singapore `ap-southeast-1`) running Docker & Docker Compose
+- **Hosting:** AWS EC2 (`t3.small`, Ubuntu Linux, Singapore `ap-southeast-1`) running Docker & Docker Compose
 - **Reverse Proxy & TLS:** Host Nginx with DuckDNS and Let's Encrypt HTTPS / WSS
-- **Database:** Neon PostgreSQL (`ap-southeast-1`, pooled + direct unpooled URLs)
+- **Database:** Self-hosted **PostgreSQL 16 Alpine** Docker container inside EC2 (private Docker network at `postgres:5432`, volume `postgres_data`, `shared_buffers=128MB`, `max_connections=50`, no public DB port). *(Migrated from Neon free tier after its 5 GB monthly network transfer quota was exhausted; fresh DB initialized — prior Neon data was not transferred.)*
 
 > **Status Note:** Google Safe Browsing / Search Console flagged the DuckDNS login page with a possible phishing warning. Transparency disclaimers, About & Privacy Policy pages, and security hardenings have been deployed, and a **security review request has been submitted and is currently pending** — the warning is not claimed as removed until independently cleared by Google.
 
@@ -29,10 +29,20 @@ An independent, mobile-first real-time cricket simulation application built by *
 ```mermaid
 flowchart LR
     Browser["User Browser\n(HTTPS / WSS)"] --> DNS["DuckDNS\nkrikbuzz-live-app.duckdns.org"]
-    DNS --> Nginx["AWS EC2 Host Nginx\n(TLS Termination — Let's Encrypt)"]
-    Nginx -->|"/"| FE["Frontend Container\n(React + Vite + Nginx)\n127.0.0.1:8080"]
-    Nginx -->|"/api/* & /ws"| BE["Backend Container\n(Express + ws + Simulator)\n127.0.0.1:4000"]
-    BE -->|"DATABASE_URL / UNPOOLED"| Neon[("Neon PostgreSQL\n(Prisma ORM v6)")]
+    subgraph EC2["AWS EC2 (t3.small, Ubuntu, ap-southeast-1)"]
+        Nginx["Host Nginx Reverse Proxy\n(TLS Termination — Let's Encrypt)"]
+        subgraph Docker["Private Docker Network (krikbuzz_internal)"]
+            FE["Frontend Container\n(React + Vite + Nginx)\n127.0.0.1:8080"]
+            BE["Backend Container\n(Express + ws + Simulator)\n127.0.0.1:4000"]
+            PG[("PostgreSQL 16 Alpine\npostgres:5432 (no public port)\nshared_buffers=128MB, max_conn=50")]
+            VOL[("Persistent Volume\npostgres_data")]
+            PG --- VOL
+        end
+        Nginx -->|"/"| FE
+        Nginx -->|"/api/* & /ws"| BE
+        BE -->|"DATABASE_URL & UNPOOLED"| PG
+    end
+    DNS --> Nginx
     BE -->|"Primary / Fallback"| AI["AI Providers\n(Google Gemini / Gemma -> Groq)"]
     GH["GitHub Push / PR"] --> CI["GitHub Actions CI\n(Typecheck, Build, 51 Tests)"]
     CI -. "Manual Deploy (SSH)" .-> Nginx
@@ -57,7 +67,7 @@ flowchart LR
 | --- | --- |
 | Frontend | React 18, Vite 6, TypeScript 5, Tailwind CSS 3, React Router v6, Axios, Lucide React, Native `WebSocket` |
 | Backend | Node.js 20, Express 4, TypeScript 5, `ws` 8, Zod 3, `jsonwebtoken` 9 (`HS256`), `bcryptjs`, Helmet 8, CORS, `express-rate-limit` |
-| Database | PostgreSQL 16 (Neon cloud / Docker local), Prisma ORM v6 |
+| Database | PostgreSQL 16 Alpine (self-hosted in Docker on EC2, private network; Neon supported as optional alternative), Prisma ORM v6 |
 | AI | Server-side multi-provider failover: Google AI (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemma-4-26b-a4b-it`, `gemma-4-31b-it`) with Groq backup (`openai/gpt-oss-120b`, `openai/gpt-oss-safeguard-20b`, `openai/gpt-oss-20b`) |
 | Infrastructure & CI | AWS EC2 (Ubuntu, `ap-southeast-1`), Docker & Docker Compose, Host Nginx, DuckDNS, Let's Encrypt TLS, GitHub Actions, Vitest 3, Supertest |
 
@@ -130,39 +140,26 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-## Production Deployment (EC2 Docker Compose Override)
+## Production Deployment (AWS EC2 – Self-Hosted PostgreSQL 16)
 
-On AWS EC2, a separate `docker-compose.prod.yml` override file (maintained on the server, not tracked in this local repository) disables the local `postgres` container via profile, binds containers strictly to loopback ports (`127.0.0.1:4000` and `127.0.0.1:8080`), and loads production environment variables from the **root server-side `.env` file** (`--env-file` / default Compose interpolation). Frontend API and WebSocket requests use **same-origin URLs** in production (empty `VITE_API_URL` / `VITE_WS_URL`), routed through host Nginx over HTTPS/WSS.
+Production runs on an **AWS EC2 `t3.small` (Ubuntu, Singapore)** instance using [`docker-compose.ec2.yml`](docker-compose.ec2.yml) and a root server-side `.env` file (created from [`.env.example`](.env.example), never committed).
 
-Actual `docker-compose.prod.yml` structure (variable interpolation only — no secrets):
-
-```yaml
-services:
-  postgres:
-    profiles:
-      - local
-  backend:
-    depends_on: !reset {}
-    environment:
-      DATABASE_URL: ${DATABASE_URL:?Required}
-      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:?Required}
-      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?Required}
-      JWT_SECRET: ${JWT_SECRET:?Required}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:?Required}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Required}
-    ports: !override
-      - "127.0.0.1:4000:4000"
-  frontend:
-    ports: !override
-      - "127.0.0.1:8080:80"
-```
+- **Private database:** `postgres:16-alpine` runs on the internal Docker bridge network (`postgres:5432`) with persistent volume `postgres_data`, `shared_buffers=128MB`, `max_connections=50`, and **no publicly exposed database port**.
+- **Guaranteed internal DB URLs:** `docker-compose.ec2.yml` explicitly constructs both `DATABASE_URL` and `DATABASE_URL_UNPOOLED` from `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` targeting `postgres:5432?schema=public`, so legacy Neon URLs left in `.env` cannot accidentally reconnect the backend to Neon.
+- **Standalone file vs. active EC2 override:** [`docker-compose.ec2.yml`](docker-compose.ec2.yml) is a **standalone** Compose configuration in this repository, whereas the currently running EC2 deployment uses base `docker-compose.yml` + a server-side override file. Before switching or redeploying, keep the same Compose project name (`-p <project>` or directory name) and inspect existing volume names (`docker volume ls`) so the running `postgres_data` volume is preserved (never run `docker compose down -v`).
+- **Loopback bindings:** Frontend binds to `127.0.0.1:8080`, backend binds to `127.0.0.1:4000`, and host Nginx handles Let's Encrypt TLS termination.
+- **Same-origin requests:** Frontend API and WebSocket requests use same-origin URLs (`VITE_API_URL=""`, `VITE_WS_URL=""`), proxied through host Nginx over HTTPS/WSS.
+- **Neon migration note:** Production previously used Neon PostgreSQL until its free-tier **5 GB monthly network transfer quota** was exhausted. A **fresh self-hosted PostgreSQL 16 database was initialized** — existing Neon data was **not** transferred. Neon remains supported as an optional alternative by overriding `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 
 Deploy updates manually on EC2:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml build backend frontend
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps backend frontend
+git pull origin main
+docker compose -f docker-compose.ec2.yml build backend frontend
+docker compose -f docker-compose.ec2.yml up -d
 ```
+
+For full migration, seeding, backup (`pg_dump`), and recovery instructions, see [docs/deployment.md](docs/deployment.md).
 
 ## CI & Testing
 
